@@ -40,7 +40,23 @@ files = [
 [package.extras]
 test = ["importlib_metadata (>=2.0)", "pytest (>=6.0)"]
 
+[[package]]
+name = "send2trash"
+version = "2.2.0"
+description = "Send file to trash natively under Mac OS X, Windows and Linux"
+optional = false
+python-versions = ">=3.8"
+groups = ["dev"]
+files = [
+    {file = "send2trash-2.2.0-py3-none-any.whl", hash = "sha256:7f540296d59744fbf2f88b0d6f3a484af78c94d3c20e0875a4d5eed61aef037c"},
+    {file = "send2trash-2.2.0.tar.gz", hash = "sha256:e0ac412073f7984288908d9d8b8d13c82be69a615bb513d948fa2f053447970a"},
+]
+
+[package.extras]
+nativelib = ["pyobjc (>=9.0) ; sys_platform == \"darwin\"", "pywin32 (>=305) ; sys_platform == \"win32\""]
+test = ["pytest (>=8)"]
+
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<4.0"
-content-hash = "e7b223adc250f31dc173683b0c7ab1baa1bed9fa790cee04afb683e871e6d0ed"
+content-hash = "396e74b6f93275ae434b584f0f3dee1422c8e5579a0d2f7b72f13821e9d426f0"

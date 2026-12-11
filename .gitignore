@@ -56,3 +56,6 @@ archive/logs/
 
 # Package metadata
 poetry.toml
+
+# Runtime config
+qbdbcleaner.json

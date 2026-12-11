@@ -1,23 +1,84 @@
+<div align="center">
+
 # qBittorrent Database Cleaner
 
-## Project Status
+**A qBittorrent SQLite database cleaner written in Python.**
 
-This repository contains a QtTorrent SQLite database cleaner. The tool
-inspects and cleans the SQLite database used by qBittorrent; it must only be
-run while qBittorrent is completely closed.
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+![Version](https://img.shields.io/badge/version-0.1.0.0-green.svg)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
-The project is Python and is packaged with Nuitka into a Windows executable
-(`qbdbcleaner.exe`).
+The tool inspects the qBittorrent resume-data SQLite database and reclaims
+unused pages by compacting the database. Deleting torrents from qBittorrent
+removes their records from the database logically, but the old page contents
+can remain recoverable in the database file.
 
-## Build
+</div>
 
-The build is defined in [`.github/workflows/build.yml`](.github/workflows/build.yml)
-(GitHub Actions, manual dispatch only). It installs Nuitka and builds
-`qbdbcleaner.exe` from `qbdbcleaner.py`.
+---
 
-Local build with the Poetry environment (Linux):
+## Status
+
+Under active construction. The cleaning logic is being implemented; the
+current state is a Python script packaged with Nuitka.
+
+## Installation
+
+Prebuilt packages are generated on demand for these native targets:
+<pre>
+| Platform | CPU architecture    | Package                       |
+| Linux    | x86_64              | `qbdbcleaner-linux-x64`      |
+| Windows  | x86_64              | `qbdbcleaner-windows-x64.exe` |
+| Windows  | ARM64               | `qbdbcleaner-windows-arm64.exe` |
+| macOS    | Intel x86_64        | `qbdbcleaner-macos-x64`      |
+| macOS    | Apple Silicon ARM64 | `qbdbcleaner-macos-arm64`    |
+</pre>
+
+## Build from source
+
+The project is Python and uses [Nuitka](https://nuitka.readthedocs.io/) to
+produce standalone executables. Install Nuitka first:
+
+```bash
+python -m pip install nuitka
+```
+
+On Windows (PowerShell):
+
+```powershell
+python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+```
+
+On macOS / Linux:
+
+```bash
+python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+```
+
+With the Poetry environment:
 
 ```bash
 poetry install
-poetry run python -m nuitka --onefile qbdbcleaner.py
+poetry run python -m nuitka --onefile --output-filename=qbdbcleaner qbdbcleaner.py
 ```
+
+## Backup
+
+Before cleaning, the database is backed up next to the database file. After
+the clean completes, the program asks whether to delete the backup:
+`(y)es`, `(n)o`, or `(a)lways`.
+
+## Localization
+
+The program communicates with the user in English by default. On the first
+run it asks which language to use; the choice is stored in a simple JSON
+config (`qbdbcleaner.json`) in the application folder, so the prompt is not
+repeated.
+
+## Authors
+
+- Peter <peter.solvert@gmail.com>
+
+## License
+
+GPL v3. See [LICENSE](LICENSE).

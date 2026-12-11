@@ -16,4 +16,5 @@ build-backend = "poetry.core.masonry.api"
 dev = [
     "nuitka",
     "patchelf",
+    "send2trash",
 ]
