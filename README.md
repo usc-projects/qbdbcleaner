@@ -19,8 +19,8 @@ can remain recoverable in the database file.
 
 ## Status
 
-Under active construction. The cleaning logic is being implemented; the
-current state is a Python script packaged with Nuitka.
+A simple utility with minimal functionality. Active development is not
+planned.
 
 ## Installation
 
@@ -64,9 +64,9 @@ poetry run python -m nuitka --onefile --output-filename=qbdbcleaner qbdbcleaner.
 
 ## Backup
 
-Before cleaning, the database is backed up next to the database file. After
-the clean completes, the program asks whether to delete the backup:
-`(y)es`, `(n)o`, or `(a)lways`.
+A backup of the database is created before cleaning. After the clean
+finishes, the program asks whether to delete the backup: `(y)es`,
+`(n)o`, or `(a)lways`.
 
 ## Localization
 
@@ -81,4 +81,5 @@ repeated.
 
 ## License
 
-GPL v3. See [LICENSE](LICENSE).
+qBittorrent Database Cleaner is free software, licensed under the **GNU
+General Public License v3.0 or later**. See [`LICENSE`](LICENSE).

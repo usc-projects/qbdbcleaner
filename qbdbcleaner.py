@@ -151,11 +151,18 @@ def create_backup(db_path: Path) -> Path:
 
 
 def confirm_remove_backup(backup: Path) -> bool:
-    try:
-        answer = input("Delete backup? (y)es / (n)o / (a)lways: ").strip().lower()
-    except EOFError:
-        return False
-    return answer in ("y", "a")
+    while True:
+        try:
+            answer = input("Delete backup? (y)es / (n)o / (a)lways: ").strip().lower()
+        except EOFError:
+            return False
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        if answer in ("x", "always"):
+            return True
+        print("Invalid option.")
 
 
 def remove_backup(backup: Path) -> None:
