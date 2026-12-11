@@ -116,8 +116,12 @@ def select_language() -> str:
     for i, name in enumerate(LANGUAGE_CHOICES, start=1):
         print(f"{i}. {name}")
     while True:
+        raw = input("Language: ").strip()
+        if raw == "":
+            lang = "English"
+            break
         try:
-            choice = int(input("Language: ").strip())
+            choice = int(raw)
         except ValueError:
             print("Invalid choice.")
             continue
