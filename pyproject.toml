@@ -3,8 +3,8 @@ name = "qbdbcleaner"
 version = "0.1.1"
 description = "qBittorrent SQLite database cleaner"
 authors = [
-    {name = "Peter", email = "peter.solvert@gmail.com"},
-    {name = "Flint (OpenCode)"}
+    {name = "ChatGPT (OpenAI)", email = "mail@example.com"},
+    {name = "Flint 1.1 (Recursive)"}
 ]
 requires-python = ">=3.14,<4.0"
 dependencies = []

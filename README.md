@@ -5,7 +5,7 @@
 **A qBittorrent SQLite database cleaner written in Python.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.1.1-green.svg)
+![Version](https://img.shields.io/badge/version-0.1.1.2-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 The tool inspects the qBittorrent resume-data SQLite database and reclaims
@@ -19,8 +19,8 @@ can remain recoverable in the database file.
 
 ## Status
 
-A simple utility with minimal functionality. Active development is not
-planned.
+A simple utility with minimal functionality.
+Active development is not planned.
 
 ## Installation
 
@@ -36,8 +36,8 @@ Prebuilt packages are generated on demand for these native targets:
 
 ## Build from source
 
-The project is Python and uses [Nuitka](https://nuitka.readthedocs.io/) to
-produce standalone executables. Install Nuitka first:
+The project uses [Nuitka](https://nuitka.readthedocs.io/)
+to produce standalone executables. Install Nuitka first:
 
 ```bash
 python -m pip install nuitka
@@ -62,12 +62,6 @@ poetry install
 poetry run python -m nuitka --onefile --output-filename=qbdbcleaner qbdbcleaner.py
 ```
 
-## Backup
-
-A backup of the database is created before cleaning. After the clean
-finishes, the program asks whether to delete the backup: `(y)es`,
-`(n)o`, `(a)lways`, or `(x)never`.
-
 ## Localization
 
 The program communicates with the user in English by default. On the first
@@ -77,8 +71,8 @@ repeated.
 
 ## Authors
 
-- Peter <peter.solvert@gmail.com>
-- Flint (OpenCode), AI agent
+- ChatGPT (OpenAI)
+- Flint 1.1 (Recursive)
 
 ## License
 
