@@ -24,6 +24,12 @@ LANGUAGE_CHOICES = [
     "Turkish", "Swedish", "Ukrainian", "Czech", "Greek",
 ]
 
+# Codes used in the JSON config and in TRANSLATIONS keys.
+LANGUAGE_CODES = [
+    "en", "ru", "de", "fr", "es", "it", "pt", "zh-CN", "zh-TW",
+    "ja", "ko", "ar", "hi", "nl", "pl", "tr", "sv", "uk", "cs", "el",
+]
+
 TRANSLATIONS = {
     "en": {
         "run_only_while_qbittorrent_closed":
@@ -34,7 +40,7 @@ TRANSLATIONS = {
         "backup_created": "Backup created: {path}",
         "clean_complete": "Clean complete.",
         "delete_backup_prompt":
-            "Delete backup? (y)es / (n)o / (a)lways",
+            "Delete backup? (y)es / (n)o / (a)lways / (x)never",
     },
     "ru": {
         "run_only_while_qbittorrent_closed":
@@ -45,7 +51,7 @@ TRANSLATIONS = {
         "backup_created": "Бэкап создан: {path}",
         "clean_complete": "Очистка завершена.",
         "delete_backup_prompt":
-            "Удалить бэкап? (y)es / (n)o / (a)lways",
+            "Удалить бэкап? (y)es / (n)o / (a)lways / (x)never",
     },
 }
 
@@ -118,7 +124,7 @@ def select_language() -> str:
     while True:
         raw = input("Language: ").strip()
         if raw == "":
-            lang = "English"
+            lang = TRANSLATION_FALLBACK
             break
         try:
             choice = int(raw)
@@ -126,7 +132,7 @@ def select_language() -> str:
             print("Invalid choice.")
             continue
         if 1 <= choice <= len(LANGUAGE_CHOICES):
-            lang = LANGUAGE_CHOICES[choice - 1]
+            lang = LANGUAGE_CODES[choice - 1]
             break
     config["language"] = lang
     save_config(config)
@@ -153,14 +159,16 @@ def create_backup(db_path: Path) -> Path:
 def confirm_remove_backup(backup: Path) -> bool:
     while True:
         try:
-            answer = input("Delete backup? (y)es / (n)o / (a)lways: ").strip().lower()
+            answer = input(
+                "Delete backup? (y)es / (n)o / (a)lways / (x)never: "
+            ).strip().lower()
         except EOFError:
             return False
         if answer in ("y", "yes"):
             return True
-        if answer in ("n", "no"):
+        if answer in ("n", "no", "x", "never"):
             return False
-        if answer in ("x", "always"):
+        if answer in ("a", "always"):
             return True
         print("Invalid option.")
 

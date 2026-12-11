@@ -1,9 +1,10 @@
 [project]
 name = "qbdbcleaner"
-version = "0.0.1"
+version = "0.1.1"
 description = "qBittorrent SQLite database cleaner"
 authors = [
-    {name = "Peter Sølvert", email = "peter.solvert@gmail.com"}
+    {name = "Peter", email = "peter.solvert@gmail.com"},
+    {name = "Flint (OpenCode)"}
 ]
 requires-python = ">=3.14,<4.0"
 dependencies = []

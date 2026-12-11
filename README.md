@@ -5,7 +5,7 @@
 **A qBittorrent SQLite database cleaner written in Python.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.0.0-green.svg)
+![Version](https://img.shields.io/badge/version-0.1.1.1-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 The tool inspects the qBittorrent resume-data SQLite database and reclaims
@@ -66,7 +66,7 @@ poetry run python -m nuitka --onefile --output-filename=qbdbcleaner qbdbcleaner.
 
 A backup of the database is created before cleaning. After the clean
 finishes, the program asks whether to delete the backup: `(y)es`,
-`(n)o`, or `(a)lways`.
+`(n)o`, `(a)lways`, or `(x)never`.
 
 ## Localization
 
@@ -78,6 +78,7 @@ repeated.
 ## Authors
 
 - Peter <peter.solvert@gmail.com>
+- Flint (OpenCode), AI agent
 
 ## License
 
