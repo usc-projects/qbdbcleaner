@@ -1,0 +1,58 @@
+# Python / virtual environment
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+sdist/
+develop-egg/
+.installed.cfg
+*.egg-info/
+*.egg
+.Python-env/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# IDE / editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_OR
+Thumbs.db
+
+# Runtime artifacts (generated per run)
+*.sqlite3*
+*.sqlitedb
+*.log
+runs/
+*.wal
+*.shm
+
+# Archive: historical binaries and logs are not source
+archive/data/
+archive/logs/
+
+# Package metadata
+poetry.toml
