@@ -1,6 +1,6 @@
 <div align="center">
 
-# qBittorrent Database Cleaner
+# qbdbcleaner
 
 **A qBittorrent SQLite database cleaner written in Python.**
 
@@ -26,12 +26,12 @@ Active development is not planned.
 
 Prebuilt packages are generated on demand for these native targets:
 <pre>
-| Platform | CPU architecture    | Package                       |
-| Linux    | x86_64              | `qbdbcleaner-linux-x64`      |
-| Windows  | x86_64              | `qbdbcleaner-windows-x64.exe` |
+| Platform | CPU architecture    | Package                         |
+| Linux    | x86_64              | `qbdbcleaner-linux-x64`         |
+| Windows  | x86_64              | `qbdbcleaner-windows-x64.exe`   |
 | Windows  | ARM64               | `qbdbcleaner-windows-arm64.exe` |
-| macOS    | Intel x86_64        | `qbdbcleaner-macos-x64`      |
-| macOS    | Apple Silicon ARM64 | `qbdbcleaner-macos-arm64`    |
+| macOS    | Intel x86_64        | `qbdbcleaner-macos-x64`         |
+| macOS    | Apple Silicon ARM64 | `qbdbcleaner-macos-arm64`       |
 </pre>
 
 ## Build from source
@@ -46,20 +46,24 @@ python -m pip install nuitka
 On Windows (PowerShell):
 
 ```powershell
-python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+python -m nuitka --onefile --windows-console-mode=force `
+    --assume-yes-for-downloads `
+    --output-filename=qbdbcleaner.exe qbdbcleaner.py
 ```
 
 On macOS / Linux:
 
 ```bash
-python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+python -m nuitka --onefile --assume-yes-for-downloads \
+    --output-filename=qbdbcleaner qbdbcleaner.py
 ```
 
 With the Poetry environment:
 
 ```bash
 poetry install
-poetry run python -m nuitka --onefile --output-filename=qbdbcleaner qbdbcleaner.py
+poetry run python -m nuitka --onefile \
+    --output-filename=qbdbcleaner qbdbcleaner.py
 ```
 
 ## Localization
@@ -76,5 +80,5 @@ repeated.
 
 ## License
 
-qBittorrent Database Cleaner is free software, licensed under the **GNU
+qbdbcleaner is free software, licensed under the **GNU
 General Public License v3.0 or later**. See [`LICENSE`](LICENSE).
