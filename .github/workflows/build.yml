@@ -473,10 +473,33 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Download source archive
+      - name: Find and download source archive
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --name source-tarball --dir dist --repo "$GITHUB_REPOSITORY"
+          PIPELINE_ACTION: ${{ inputs.action }}
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [[ "$PIPELINE_ACTION" == "all" ]]; then
+            candidate_runs="$GITHUB_RUN_ID"
+          else
+            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
+          fi
+
+          found=false
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            if gh run download "$run_id" --name source-tarball --dir dist --repo "$GITHUB_REPOSITORY"; then
+              echo "Downloaded source.tar.gz from run $run_id"
+              found=true
+              break
+            fi
+          done <<< "$candidate_runs"
+
+          if [[ "$found" != true ]]; then
+            echo "::error::No successful source archive was found."
+            exit 1
+          fi
       - name: Publish source archive
         env:
           GH_TOKEN: ${{ github.token }}
