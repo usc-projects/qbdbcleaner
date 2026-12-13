@@ -24,7 +24,7 @@ Active development is not planned.
 
 ## Installation
 
-Prebuilt packages are generated on demand for these native targets: Each download is a ZIP archive containing the platform executable. The official source archive is `source.tar.gz`.
+Prebuilt packages are generated on demand for these native targets. Each download is a ZIP archive containing the platform executable. GitHub automatically provides source code archives in ZIP and TAR.GZ formats.
 <pre>
 | Platform | CPU architecture    | Package                         |
 | Linux    | x86_64              | `qbdbcleaner-linux-x64.zip`         |
