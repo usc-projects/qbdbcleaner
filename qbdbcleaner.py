@@ -16,18 +16,29 @@ from pathlib import Path
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 
-# Languages offered on first run (basic languages).
+# Languages offered on first run (basic languages), English first.
+# Each entry: (language code, native name).
 LANGUAGE_CHOICES = [
-    "English", "Russian", "German", "French", "Spanish", "Italian",
-    "Portuguese", "Chinese (Simplified)", "Chinese (Traditional)",
-    "Japanese", "Korean", "Arabic", "Hindi", "Dutch", "Polish",
-    "Turkish", "Swedish", "Ukrainian", "Czech", "Greek",
-]
-
-# Codes used in the JSON config and in TRANSLATIONS keys.
-LANGUAGE_CODES = [
-    "en", "ru", "de", "fr", "es", "it", "pt", "zh-CN", "zh-TW",
-    "ja", "ko", "ar", "hi", "nl", "pl", "tr", "sv", "uk", "cs", "el",
+    ("en", "English"),
+    ("ru", "Русский"),
+    ("de", "Deutsch"),
+    ("fr", "Français"),
+    ("es", "Español"),
+    ("it", "Italiano"),
+    ("pt", "Português"),
+    ("zh-CN", "中文 (简体)"),
+    ("zh-TW", "中文 (繁體)"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("ar", "العربية"),
+    ("hi", "हिन्दी"),
+    ("nl", "Nederlands"),
+    ("pl", "Polski"),
+    ("tr", "Türkçe"),
+    ("sv", "Svenska"),
+    ("uk", "Українська"),
+    ("cs", "Čeština"),
+    ("el", "Ελληνικά"),
 ]
 
 TRANSLATIONS = {
@@ -52,6 +63,204 @@ TRANSLATIONS = {
         "clean_complete": "Очистка завершена.",
         "delete_backup_prompt":
             "Удалить бэкап? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "de": {
+        "run_only_while_qbittorrent_closed":
+            "Führen Sie das Programm nur aus, wenn qBittorrent vollständig geschlossen ist.",
+        "database_not_found": "Datenbank nicht gefunden.",
+        "qbittorrent_running":
+            "qBittorrent läuft. Schließen Sie es und versuchen Sie es erneut.",
+        "backup_created": "Backup erstellt: {path}",
+        "clean_complete": "Aufräumen abgeschlossen.",
+        "delete_backup_prompt":
+            "Backup löschen? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "fr": {
+        "run_only_while_qbittorrent_closed":
+            "Exécutez le programme uniquement lorsque qBittorrent est complètement fermé.",
+        "database_not_found": "Base de données introuvable.",
+        "qbittorrent_running":
+            "qBittorrent est en cours d'exécution. Fermez-le et réessayez.",
+        "backup_created": "Sauvegarde créée : {path}",
+        "clean_complete": "Nettoyage terminé.",
+        "delete_backup_prompt":
+            "Supprimer la sauvegarde ? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "es": {
+        "run_only_while_qbittorrent_closed":
+            "Ejecute el programa solo cuando qBittorrent esté completamente cerrado.",
+        "database_not_found": "No se encontró la base de datos.",
+        "qbittorrent_running":
+            "qBittorrent está en ejecución. Ciérrelo e inténtelo de nuevo.",
+        "backup_created": "Copia de seguridad creada: {path}",
+        "clean_complete": "Limpieza completada.",
+        "delete_backup_prompt":
+            "¿Eliminar la copia de seguridad? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "it": {
+        "run_only_while_qbittorrent_closed":
+            "Eseguite il programma solo quando qBittorrent è completamente chiuso.",
+        "database_not_found": "Database non trovata.",
+        "qbittorrent_running":
+            "qBittorrent è in esecuzione. Chiudilo e riprova.",
+        "backup_created": "Backup creato: {path}",
+        "clean_complete": "Pulizia completata.",
+        "delete_backup_prompt":
+            "Eliminare il backup? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "pt": {
+        "run_only_while_qbittorrent_closed":
+            "Execute o programa apenas quando o qBittorrent estiver totalmente fechado.",
+        "database_not_found": "Banco de dados não encontrado.",
+        "qbittorrent_running":
+            "qBittorrent está em execução. Feche-o e tente novamente.",
+        "backup_created": "Backup criado: {path}",
+        "clean_complete": "Limpeza concluída.",
+        "delete_backup_prompt":
+            "Excluir o backup? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "zh-CN": {
+        "run_only_while_qbittorrent_closed":
+            "仅在 qBittorrent 完全关闭时运行本程序。",
+        "database_not_found": "未找到数据库。",
+        "qbittorrent_running":
+            "qBittorrent 正在运行。请关闭它并重试。",
+        "backup_created": "已创建备份: {path}",
+        "clean_complete": "清理完成。",
+        "delete_backup_prompt":
+            "删除备份？(y)es / (n)o / (a)lways / (x)never",
+    },
+    "zh-TW": {
+        "run_only_while_qbittorrent_closed":
+            "僅在 qBittorrent 完全關閉時執行本程式。",
+        "database_not_found": "未找到資料庫。",
+        "qbittorrent_running":
+            "qBittorrent 正在執行。請關閉它並重試。",
+        "backup_created": "已建立備份: {path}",
+        "clean_complete": "清理完成。",
+        "delete_backup_prompt":
+            "刪除備份？(y)es / (n)o / (a)lways / (x)never",
+    },
+    "ja": {
+        "run_only_while_qbittorrent_closed":
+            "qBittorrent が完全に閉じている場合のみ、このプログラムを実行してください。",
+        "database_not_found": "データベースが見つかりません。",
+        "qbittorrent_running":
+            "qBittorrent が実行中です。閉じて再試行してください。",
+        "backup_created": "バックアップを作成しました: {path}",
+        "clean_complete": "クリーンアップ完了。",
+        "delete_backup_prompt":
+            "バックアップを削除しますか？(y)es / (n)o / (a)lways / (x)never",
+    },
+    "ko": {
+        "run_only_while_qbittorrent_closed":
+            "qBittorrent가 완전히 닫힌 경우에만 이 프로그램을 실행하세요.",
+        "database_not_found": "데이터베이스를 찾을 수 없습니다.",
+        "qbittorrent_running":
+            "qBittorrent이 실행 중입니다. 닫고 다시 시도하세요.",
+        "backup_created": "백업이 생성되었습니다: {path}",
+        "clean_complete": "정리가 완료되었습니다.",
+        "delete_backup_prompt":
+            "백업을 삭제하시겠습니까? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "ar": {
+        "run_only_while_qbittorrent_closed":
+            "قم بتشغيل البرنامج فقط عندما يكون qBittorrent مكتملاً مغلقاً.",
+        "database_not_found": "لم يتم العثور على قاعدة البيانات.",
+        "qbittorrent_running":
+            "qBittorrent قيد التشغيل. أغلقه وإعادة المحاولة.",
+        "backup_created": "تم إنشاء نسخة احتياطية: {path}",
+        "clean_complete": "تم التنظيف.",
+        "delete_backup_prompt":
+            "هل تريد حذف النسخة الاحتياطية؟ (y)es / (n)o / (a)lways / (x)never",
+    },
+    "hi": {
+        "run_only_while_qbittorrent_closed":
+            "qBittorrent पूरी तरह बंद होने पर ही यह प्रोग्राम चलाएँ।",
+        "database_not_found": "डेटाबेस नहीं मिली।",
+        "qbittorrent_running":
+            "qBittorrent चल रहा है। इसे बंद करें और दोबारा प्रयास करें।",
+        "backup_created": "बैकअप बन गया: {path}",
+        "clean_complete": "साफ करना पूर्ण हुआ।",
+        "delete_backup_prompt":
+            "बैकअप हटाएँ? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "nl": {
+        "run_only_while_qbittorrent_closed":
+            "Voer het programma alleen uit wanneer qBittorrent volledig is gesloten.",
+        "database_not_found": "Database niet gevonden.",
+        "qbittorrent_running":
+            "qBittorrent draait. Sluit het en probeer het opnieuw.",
+        "backup_created": "Backup aangemaakt: {path}",
+        "clean_complete": "Opruimen voltooid.",
+        "delete_backup_prompt":
+            "Backup verwijderen? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "pl": {
+        "run_only_while_qbittorrent_closed":
+            "Urucham program tylko wtedy, gdy qBittorrent jest w pełni zamknięty.",
+        "database_not_found": "Nie znaleziono bazy danych.",
+        "qbittorrent_running":
+            "qBittorrent jest uruchamiony. Zamknij go i spróbuj ponownie.",
+        "backup_created": "Utwórz backup: {path}",
+        "clean_complete": "Czyszczenie zakończone.",
+        "delete_backup_prompt":
+            "Usuń backup? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "tr": {
+        "run_only_while_qbittorrent_closed":
+            "qBittorrent tamam kapatıldığında yalnızca bu programı çalıştırın.",
+        "database_not_found": "Veritaban bulunamadı.",
+        "qbittorrent_running":
+            "qBittorrent çalışıyor. Kapatın ve tekrar deneyin.",
+        "backup_created": "Yedek oluşturuldu: {path}",
+        "clean_complete": "Temizleme tamamlandı.",
+        "delete_backup_prompt":
+            "Yedek silinir mi? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "sv": {
+        "run_only_while_qbittorrent_closed":
+            "Kör endast programmet när qBittorrent är helt stängd.",
+        "database_not_found": "Databasen hittades inte.",
+        "qbittorrent_running":
+            "qBittorrent körs. Stäng det och försöj igen.",
+        "backup_created": "Säkerhetskopier skapad: {path}",
+        "clean_complete": "Rensningen klar.",
+        "delete_backup_prompt":
+            "Ta bort backupen? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "uk": {
+        "run_only_while_qbittorrent_closed":
+            "Запускайте цю програму лише коли qBittorrent повнісно закритий.",
+        "database_not_found": "База даних не знайдено.",
+        "qbittorrent_running":
+            "qBittorrent виконується. Закрийте його і спробуйте заново.",
+        "backup_created": "Створено резервну копію: {path}",
+        "clean_complete": "Очищення завершено.",
+        "delete_backup_prompt":
+            "Видалити резервну копію? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "cs": {
+        "run_only_while_qbittorrent_closed":
+            "Spuštěte program pouze tehdy, když je qBittorrent zcela zavřený.",
+        "database_not_found": "Databáze nebyl nalezen.",
+        "qbittorrent_running":
+            "qBittorrent běží. Zavřete ho a zkuste znovu.",
+        "backup_created": "Záloha vytvořena: {path}",
+        "clean_complete": "Úklid hotovný.",
+        "delete_backup_prompt":
+            "Opravdu smazat zálohu? (y)es / (n)o / (a)lways / (x)never",
+    },
+    "el": {
+        "run_only_while_qbittorrent_closed":
+            "Εκτελέστε το πρόγραμμα μόνο όταν το qBittorrent να είναι πλήρως κλειστό.",
+        "database_not_found": "Δεν βρέθηκε βάση δεδομένων.",
+        "qbittorrent_running":
+            "Το qBittorrent εκτελείται. Κλείστε το και δοκιμάστε ξανά.",
+        "backup_created": "Δημιουργήθηκε αντιγραφή: {path}",
+        "clean_complete": "Καθαρισμός ολοκληρώθηκε.",
+        "delete_backup_prompt":
+            "Θα διαγράψω το backup; (y)es / (n)o / (a)lways / (x)never",
     },
 }
 
@@ -119,21 +328,27 @@ def select_language() -> str:
         return lang
 
     print("Choose language:")
-    for i, name in enumerate(LANGUAGE_CHOICES, start=1):
+    for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1):
         print(f"{i}. {name}")
     while True:
-        raw = input("Language: ").strip()
+        try:
+            raw = input("Language: ").strip()
+        except EOFError:
+            lang = TRANSLATION_FALLBACK
+            break
         if raw == "":
             lang = TRANSLATION_FALLBACK
             break
-        try:
-            choice = int(raw)
-        except ValueError:
+        lowered = raw.lower()
+        for code, name in LANGUAGE_CHOICES:
+            if lowered == name.lower() or lowered == code:
+                lang = code
+                break
+        else:
             print("Invalid choice.")
             continue
-        if 1 <= choice <= len(LANGUAGE_CHOICES):
-            lang = LANGUAGE_CODES[choice - 1]
-            break
+        break
+
     config["language"] = lang
     save_config(config)
     return lang
