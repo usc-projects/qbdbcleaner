@@ -16,11 +16,13 @@ on:
           - build-windows-arm64
           - build-macos-x64
           - build-macos-arm64
+          - build-source
           - publish-linux-x64
           - publish-windows-x64
           - publish-windows-arm64
           - publish-macos-x64
           - publish-macos-arm64
+          - publish-source
 
 permissions:
   contents: read
@@ -58,11 +60,13 @@ jobs:
         run: python -m pip install nuitka
       - name: Build executable
         run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+      - name: Package executable
+        run: zip -j qbdbcleaner-linux-x64.zip qbdbcleaner
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: qbdbcleaner-linux-x64
-          path: qbdbcleaner
+          path: qbdbcleaner-linux-x64.zip
           archive: true
           if-no-files-found: error
           retention-days: 14
@@ -81,11 +85,14 @@ jobs:
         run: python -m pip install nuitka
       - name: Build executable
         run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+      - name: Package executable
+        shell: pwsh
+        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-x64.zip -Force
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: qbdbcleaner-windows-x64
-          path: qbdbcleaner.exe
+          path: qbdbcleaner-windows-x64.zip
           archive: true
           if-no-files-found: error
           retention-days: 14
@@ -104,11 +111,14 @@ jobs:
         run: python -m pip install nuitka
       - name: Build executable
         run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+      - name: Package executable
+        shell: pwsh
+        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-arm64.zip -Force
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: qbdbcleaner-windows-arm64
-          path: qbdbcleaner.exe
+          path: qbdbcleaner-windows-arm64.zip
           archive: true
           if-no-files-found: error
           retention-days: 14
@@ -127,11 +137,13 @@ jobs:
         run: python -m pip install nuitka
       - name: Build executable
         run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+      - name: Package executable
+        run: zip -j qbdbcleaner-macos-x64.zip qbdbcleaner
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: qbdbcleaner-macos-x64
-          path: qbdbcleaner
+          path: qbdbcleaner-macos-x64.zip
           archive: true
           if-no-files-found: error
           retention-days: 14
@@ -150,11 +162,31 @@ jobs:
         run: python -m pip install nuitka
       - name: Build executable
         run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+      - name: Package executable
+        run: zip -j qbdbcleaner-macos-arm64.zip qbdbcleaner
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: qbdbcleaner-macos-arm64
-          path: qbdbcleaner
+          path: qbdbcleaner-macos-arm64.zip
+          archive: true
+          if-no-files-found: error
+          retention-days: 14
+
+  build-source:
+    needs: check
+    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-source') }}
+    name: Build source archive
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create source archive
+        run: git archive --format=tar.gz --prefix=qbdbcleaner/ HEAD > source.tar.gz
+      - name: Upload source archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: source-tarball
+          path: source.tar.gz
           archive: true
           if-no-files-found: error
           retention-days: 14
@@ -166,7 +198,8 @@ jobs:
       - build-windows-arm64
       - build-macos-x64
       - build-macos-arm64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-windows-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-macos-arm64.result == 'success') || startsWith(inputs.action, 'publish-')) }}
+      - build-source
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-windows-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-macos-arm64.result == 'success' && needs.build-source.result == 'success') || startsWith(inputs.action, 'publish-')) }}
     name: Prepare GitHub Release
     runs-on: ubuntu-24.04
     permissions:
@@ -197,8 +230,14 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists."
           else
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG. Official source archive: source.tar.gz. GitHub also displays automatically generated source snapshots; they are not the packaged release source." --repo "$GITHUB_REPOSITORY"
           fi
+          gh release edit "$RELEASE_TAG" --notes "Release $RELEASE_TAG. Official source archive: source.tar.gz. GitHub also displays automatically generated source snapshots; they are not the packaged release source." --repo "$GITHUB_REPOSITORY"
+          for legacy_asset in qbdbcleaner qbdbcleaner.exe; do
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[].name" | grep -Fxq "$legacy_asset"; then
+              gh release delete-asset "$RELEASE_TAG" "$legacy_asset" --yes --repo "$GITHUB_REPOSITORY"
+            fi
+          done
 
   publish-linux-x64:
     needs: [build-linux-x64, prepare-release]
@@ -243,7 +282,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-windows-x64:
     needs: [build-windows-x64, prepare-release]
@@ -288,7 +327,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner.exe --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-windows-arm64:
     needs: [build-windows-arm64, prepare-release]
@@ -333,7 +372,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner.exe --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-windows-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-macos-x64:
     needs: [build-macos-x64, prepare-release]
@@ -378,7 +417,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-macos-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-macos-arm64:
     needs: [build-macos-arm64, prepare-release]
@@ -423,4 +462,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-macos-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish-source:
+    needs: [build-source, prepare-release]
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-source.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-source' && needs.prepare-release.result == 'success')) }}
+    name: Publish source archive
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name source-tarball --dir dist --repo "$GITHUB_REPOSITORY"
+      - name: Publish source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: gh release upload "$RELEASE_TAG" dist/source.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
