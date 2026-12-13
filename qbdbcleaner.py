@@ -466,8 +466,17 @@ def _choose_index_from_input(options: list[str], prompt: str) -> int:
         print("Invalid choice.")
 
 
+def _arrow_keys_available() -> bool:
+    try:
+        import termios  # noqa: F401
+        import tty  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
 def _choose_from_list(options: list[str], prompt: str) -> int:
-    if sys.stdin.isatty():
+    if sys.stdin.isatty() and _arrow_keys_available():
         return _choose_index_arrow(options)
     return _choose_index_from_input(options, prompt)
 
@@ -482,7 +491,7 @@ def select_language() -> str:
     for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1):
         print(f"{i}. {name}")
 
-    if sys.stdin.isatty():
+    if sys.stdin.isatty() and _arrow_keys_available():
         options = [f"{i}. {name}" for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1)]
         index = _choose_index_arrow(options)
     else:
@@ -537,7 +546,7 @@ def create_backup(db_path: Path) -> Path:
 
 
 def confirm_remove_backup(backup: Path) -> bool:
-    if sys.stdin.isatty():
+    if sys.stdin.isatty() and _arrow_keys_available():
         options = [
             "1. Yes (y)",
             "2. No (n)",

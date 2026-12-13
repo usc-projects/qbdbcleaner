@@ -4,6 +4,14 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.3.1.5]
+
+### Fixed
+
+- Arrow-key selection is now used only on platforms that provide
+  `termios`/`tty`; on Windows the language and backup prompts fall back to
+  text input instead of crashing with `ModuleNotFoundError: termios`.
+
 ## [0.3.0.4]
 
 ### Changed
