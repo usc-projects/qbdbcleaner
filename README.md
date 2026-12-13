@@ -24,14 +24,14 @@ Active development is not planned.
 
 ## Installation
 
-Prebuilt packages are generated on demand for these native targets:
+Prebuilt packages are generated on demand for these native targets: Each download is a ZIP archive containing the platform executable. The official source archive is `source.tar.gz`.
 <pre>
 | Platform | CPU architecture    | Package                         |
-| Linux    | x86_64              | `qbdbcleaner-linux-x64`         |
-| Windows  | x86_64              | `qbdbcleaner-windows-x64.exe`   |
-| Windows  | ARM64               | `qbdbcleaner-windows-arm64.exe` |
-| macOS    | Intel x86_64        | `qbdbcleaner-macos-x64`         |
-| macOS    | Apple Silicon ARM64 | `qbdbcleaner-macos-arm64`       |
+| Linux    | x86_64              | `qbdbcleaner-linux-x64.zip`         |
+| Windows  | x86_64              | `qbdbcleaner-windows-x64.zip`   |
+| Windows  | ARM64               | `qbdbcleaner-windows-arm64.zip` |
+| macOS    | Intel x86_64        | `qbdbcleaner-macos-x64.zip`         |
+| macOS    | Apple Silicon ARM64 | `qbdbcleaner-macos-arm64.zip`       |
 </pre>
 
 ## Build from source
