@@ -44,6 +44,7 @@ jobs:
       contents: write
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      release_notes: ${{ steps.changelog.outputs.release_notes }}
     steps:
       - uses: actions/checkout@v7
       - name: Read application version
@@ -58,17 +59,55 @@ jobs:
           RELEASE_TAG="v$VERSION"
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "Release tag: $RELEASE_TAG"
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import uuid
+          from pathlib import Path
+
+          version = Path("VERSION").read_text(encoding="utf-8").strip()
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          heading = f"## [{version}]"
+          lines = changelog.splitlines()
+
+          try:
+              start = lines.index(heading) + 1
+          except ValueError:
+              raise SystemExit(
+                  f"::error::CHANGELOG.md has no section matching VERSION {version}."
+              )
+
+          end = next(
+              (i for i in range(start, len(lines)) if lines[i].startswith("## [")),
+              len(lines),
+          )
+          notes = "\\n".join(lines[start:end]).strip()
+          if not notes or not re.search(r"^[-*]\\s+\\S", notes, re.MULTILINE):
+              raise SystemExit(
+                  f"::error::CHANGELOG.md section {heading} is empty or has no change entries."
+              )
+
+          delimiter = "CHANGELOG_" + uuid.uuid4().hex
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"release_notes<<{delimiter}\\n{notes}\\n{delimiter}\\n")
+          print(f"Extracted release notes for {version}.")
+          PY
       - name: Create release if missing
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_NOTES: ${{ steps.changelog.outputs.release_notes }}
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists."
           else
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG." --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
           fi
-          gh release edit "$RELEASE_TAG" --notes "Release $RELEASE_TAG." --repo "$GITHUB_REPOSITORY"
+          gh release edit "$RELEASE_TAG" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
           for legacy_asset in qbdbcleaner qbdbcleaner.exe; do
             if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[].name" | grep -Fxq "$legacy_asset"; then
               gh release delete-asset "$RELEASE_TAG" "$legacy_asset" --yes --repo "$GITHUB_REPOSITORY"
