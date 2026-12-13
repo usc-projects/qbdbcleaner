@@ -4,6 +4,14 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.3.2.6]
+
+### Changed
+
+- Backup removal prompt options are now localized per selected language and
+  shown without keys: Да / Да, всегда / Нет / Нет, всегда (order and labels
+  changed accordingly).
+
 ## [0.3.1.5]
 
 ### Fixed

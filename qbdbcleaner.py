@@ -266,6 +266,31 @@ TRANSLATIONS = {
 
 TRANSLATION_FALLBACK = "en"
 
+# Localized labels for the backup removal prompt (in selection order:
+# delete / delete always / keep / keep always).
+LANGUAGE_BACKUP_OPTIONS = {
+    "en": ["Yes", "Yes, always", "No", "No, never"],
+    "ru": ["Да", "Да, всегда", "Нет", "Нет, всегда"],
+    "de": ["Ja", "Ja, immer", "Nein", "Nein, nie"],
+    "fr": ["Oui", "Oui, toujours", "Non", "Non, jamais"],
+    "es": ["Sí", "Sí, siempre", "No", "No, nunca"],
+    "it": ["Sì", "Sì, sempre", "No", "No, mai"],
+    "pt": ["Sim", "Sim, sempre", "Não", "Não, nunca"],
+    "zh-CN": ["是", "是，总是", "否", "否，从不"],
+    "zh-TW": ["是", "是，永遠", "否", "否，從不"],
+    "ja": ["はい", "はい、常に", "いいえ", "いいえ、決して"],
+    "ko": ["예", "예, 항상", "아니요", "아니요, 결코"],
+    "ar": ["نعم", "نعم، دائمًا", "لا", "لا، أبدًا"],
+    "hi": ["हाँ", "हाँ, हमेशा", "नहीं", "नहीं, कभी नहीं"],
+    "nl": ["Ja", "Ja, altijd", "Nee", "Nee, nooit"],
+    "pl": ["Tak", "Tak, zawsze", "Nie", "Nie, nigdy"],
+    "tr": ["Evet", "Evet, her zaman", "Hayır", "Hayır, asla"],
+    "sv": ["Ja", "Ja, alltid", "Nej", "Nej, aldrig"],
+    "uk": ["Так", "Так, завжди", "Ні", "Ні, коли-небудь"],
+    "cs": ["Ano", "Ano, vždy", "Ne", "Ne, nikdy"],
+    "el": ["Ναι", "Ναι, πάντα", "Όχι", "Όχι, ποτέ"],
+}
+
 
 # --- application helpers ---
 
@@ -546,31 +571,14 @@ def create_backup(db_path: Path) -> Path:
 
 
 def confirm_remove_backup(backup: Path) -> bool:
+    lang = load_config().get("language", TRANSLATION_FALLBACK)
+    labels = LANGUAGE_BACKUP_OPTIONS.get(lang, LANGUAGE_BACKUP_OPTIONS[TRANSLATION_FALLBACK])
+    options = [f"{i}. {label}" for i, label in enumerate(labels, start=1)]
     if sys.stdin.isatty() and _arrow_keys_available():
-        options = [
-            "1. Yes (y)",
-            "2. No (n)",
-            "3. Yes, always (a)",
-            "4. No, never (x)",
-        ]
         index = _choose_from_list(options, prompt="Delete backup? ")
-        return index in (0, 2)
-    # Non-interactive fallback: y/yes -> delete, n/no/x/never -> keep,
-    # a/always -> delete always; anything else is invalid.
-    while True:
-        try:
-            answer = input(
-                "Delete backup? (y)es / (n)o / (a)lways / (x)never: "
-            ).strip().lower()
-        except EOFError:
-            return False
-        if answer in ("y", "yes"):
-            return True
-        if answer in ("n", "no", "x", "never"):
-            return False
-        if answer in ("a", "always"):
-            return True
-        print("Invalid option.")
+    else:
+        index = _choose_index_from_input(options, prompt="Delete backup? ")
+    return index in (0, 1)
 
 
 def remove_backup(backup: Path) -> None:
