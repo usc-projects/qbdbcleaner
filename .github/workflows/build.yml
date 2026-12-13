@@ -63,7 +63,7 @@ jobs:
         with:
           name: qbdbcleaner-linux-x64
           path: qbdbcleaner
-          archive: false
+          archive: true
           if-no-files-found: error
           retention-days: 14
 
@@ -86,7 +86,7 @@ jobs:
         with:
           name: qbdbcleaner-windows-x64
           path: qbdbcleaner.exe
-          archive: false
+          archive: true
           if-no-files-found: error
           retention-days: 14
 
@@ -109,7 +109,7 @@ jobs:
         with:
           name: qbdbcleaner-windows-arm64
           path: qbdbcleaner.exe
-          archive: false
+          archive: true
           if-no-files-found: error
           retention-days: 14
 
@@ -132,7 +132,7 @@ jobs:
         with:
           name: qbdbcleaner-macos-x64
           path: qbdbcleaner
-          archive: false
+          archive: true
           if-no-files-found: error
           retention-days: 14
 
@@ -155,7 +155,7 @@ jobs:
         with:
           name: qbdbcleaner-macos-arm64
           path: qbdbcleaner
-          archive: false
+          archive: true
           if-no-files-found: error
           retention-days: 14
 
