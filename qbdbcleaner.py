@@ -267,33 +267,125 @@ TRANSLATIONS = {
 TRANSLATION_FALLBACK = "en"
 
 
+# --- application helpers ---
+
+
 def app_folder() -> Path:
     # When compiled with Nuitka, use the folder containing the EXE.
-    ...
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
 
 
 def find_database() -> Path | None:
-    ...
+    folder = app_folder()
+    candidate = folder / DB_NAME
+    if candidate.is_file():
+        return candidate
+    return None
 
 
 def qbittorrent_is_running() -> bool:
-    ...
+    # Prefer psutil; fall back to scanning /proc (Linux).
+    try:
+        import psutil
+
+        for proc in psutil.process_iter(["name"]):
+            try:
+                name = proc.info["name"] or ""
+            except Exception:
+                continue
+            if "qbittorrent" in name.lower():
+                return True
+    except ImportError:
+        pass
+    import os
+
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as handle:
+                cmd = handle.read().decode(errors="ignore")
+        except OSError:
+            continue
+        if "qbittorrent" in cmd.lower():
+            return True
+    return False
 
 
-def human_size(value: float) -> str:
-    ...
+def human_size(value: int) -> str:
+    size = float(value)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if size < 1024 or unit == "TB":
+            if unit == "B":
+                return f"{int(size)} B"
+            return f"{size:.1f} {unit}"
+        size /= 1024.0
 
 
 def integrity_check(connection: sqlite3.Connection) -> None:
-    ...
+    rows = connection.execute("PRAGMA integrity_check").fetchall()
+    results = [row[0] for row in rows]
+    if any(result != "ok" for result in results):
+        raise RuntimeError(f"Integrity check failed: {results}")
 
 
 def clean_database(db_path: Path) -> tuple[int, int, Path | None]:
-    ...
+    original_size = db_path.stat().st_size
+    backup_path: Path | None = None
+
+    with closing(sqlite3.connect(str(db_path), timeout=30)) as connection:
+        connection.execute("PRAGMA busy_timeout = 30000")
+        integrity_check(connection)
+
+        free_pages_before = int(
+            connection.execute("PRAGMA freelist_count").fetchone()[0]
+        )
+
+        if free_pages_before == 0:
+            return 0, 0, None
+
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        backup_path = db_path.with_name(
+            f"{db_path.stem}.backup_{stamp}{db_path.suffix}"
+        )
+
+        # SQLite's backup API produces a consistent backup, including any
+        # committed data that may currently reside in a WAL file.
+        with closing(sqlite3.connect(str(backup_path))) as backup:
+            connection.backup(backup)
+
+        journal_mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+        if str(journal_mode).lower() == "wal":
+            connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+
+        connection.execute("VACUUM")
+        integrity_check(connection)
+
+        free_pages_after = int(
+            connection.execute("PRAGMA freelist_count").fetchone()[0]
+        )
+
+    new_size = db_path.stat().st_size
+    reclaimed_pages = max(0, free_pages_before - free_pages_after)
+    reduced_bytes = max(0, original_size - new_size)
+    _ = reclaimed_pages, reduced_bytes
+    return reclaimed_pages, reduced_bytes, backup_path
 
 
 def wait_for_key() -> None:
-    ...
+    # Wait for a single key press (raw mode).
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        sys.stdin.read(1)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
 # --- configuration and localization ---
@@ -321,47 +413,63 @@ def save_config(config: dict) -> None:
     )
 
 
-def _select_index_by_input() -> int:
+def _choose_index_arrow(options: list[str]) -> int:
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    index = 0
+    try:
+        tty.setraw(fd)
+        while True:
+            ch = sys.stdin.read(1)
+            if ch == "\x1b":
+                seq = sys.stdin.read(1) + sys.stdin.read(1)
+                if seq == "[A":
+                    index = (index - 1) % len(options)
+                elif seq == "[B":
+                    index = (index + 1) % len(options)
+            elif ch in ("\r", "\n"):
+                return index
+            elif ch == "\x03":
+                raise KeyboardInterrupt
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def _choose_index_from_input(options: list[str], prompt: str) -> int:
     while True:
         try:
-            raw = input("Language: ").strip()
+            raw = input(prompt).strip()
         except EOFError:
             return 0
         if raw == "":
             return 0
         lowered = raw.lower()
-        for i, (code, name) in enumerate(LANGUAGE_CHOICES):
-            if lowered == name.lower() or lowered == code:
+        for i, opt in enumerate(options):
+            if lowered == opt.lower():
                 return i
+        if lowered.isdigit():
+            n = int(lowered)
+            if 1 <= n <= len(options):
+                return n - 1
+        for i, opt in enumerate(options):
+            name = opt.split(". ", 1)[-1] if ". " in opt else opt
+            if lowered == name.lower():
+                return i
+        for i, opt in enumerate(options):
+            if "(" in opt and ")" in opt:
+                token = opt.split("(")[1].split(")")[0]
+                if lowered == token.lower():
+                    return i
         print("Invalid choice.")
 
 
-def _select_index_with_keys() -> int:
-    import termios
-    import tty
-
-    def getch():
-        return sys.stdin.read(1)
-
-    fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd)
-        index = 0
-        while True:
-            ch = getch()
-            if ch == '\x1b':
-                seq = getch() + getch()
-                if seq == '[A':
-                    index = (index - 1) % len(LANGUAGE_CHOICES)
-                elif seq == '[B':
-                    index = (index + 1) % len(LANGUAGE_CHOICES)
-            elif ch in ('\r', '\n'):
-                return index
-            elif ch == '\x03':
-                raise KeyboardInterrupt
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+def _choose_from_list(options: list[str], prompt: str) -> int:
+    if sys.stdin.isatty():
+        return _choose_index_arrow(options)
+    return _choose_index_from_input(options, prompt)
 
 
 def select_language() -> str:
@@ -373,12 +481,39 @@ def select_language() -> str:
     print("Choose language:")
     for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1):
         print(f"{i}. {name}")
-    if sys.stdin.isatty():
-        index = _select_index_with_keys()
-    else:
-        index = _select_index_by_input()
-    lang = LANGUAGE_CHOICES[index][0]
 
+    if sys.stdin.isatty():
+        options = [f"{i}. {name}" for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1)]
+        index = _choose_index_arrow(options)
+    else:
+        # Non-interactive fallback: accept a 2-letter code (case-insensitive),
+        # a native name, a number, or empty input (defaults to English).
+        while True:
+            try:
+                raw = input("Language: ").strip()
+            except EOFError:
+                raw = ""
+            if raw == "":
+                index = 0
+                break
+            lowered = raw.lower()
+            matched = False
+            for i, (code, name) in enumerate(LANGUAGE_CHOICES):
+                if lowered == code or lowered == name.lower():
+                    index = i
+                    matched = True
+                    break
+            if matched:
+                break
+            if lowered.isdigit():
+                n = int(lowered)
+                if 1 <= n <= len(LANGUAGE_CHOICES):
+                    index = n - 1
+                    break
+            print("Invalid choice.")
+            continue
+
+    lang = LANGUAGE_CHOICES[index][0]
     config["language"] = lang
     save_config(config)
     return lang
@@ -402,6 +537,17 @@ def create_backup(db_path: Path) -> Path:
 
 
 def confirm_remove_backup(backup: Path) -> bool:
+    if sys.stdin.isatty():
+        options = [
+            "1. Yes (y)",
+            "2. No (n)",
+            "3. Yes, always (a)",
+            "4. No, never (x)",
+        ]
+        index = _choose_from_list(options, prompt="Delete backup? ")
+        return index in (0, 2)
+    # Non-interactive fallback: y/yes -> delete, n/no/x/never -> keep,
+    # a/always -> delete always; anything else is invalid.
     while True:
         try:
             answer = input(
@@ -421,6 +567,7 @@ def confirm_remove_backup(backup: Path) -> bool:
 def remove_backup(backup: Path) -> None:
     try:
         import send2trash
+
         send2trash.send2trash(str(backup))
     except ImportError:
         backup.unlink(missing_ok=True)
