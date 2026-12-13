@@ -4,181 +4,40 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "Run the full pipeline or one stage independently"
+        description: "Run the full release or one platform independently"
         type: choice
         required: true
-        default: check
+        default: all
         options:
           - all
           - check
-          - build-linux-x64
-          - build-windows-x64
-          - build-windows-arm64
-          - build-macos-x64
-          - build-macos-arm64
-          - publish-linux-x64
-          - publish-windows-x64
-          - publish-windows-arm64
-          - publish-macos-x64
-          - publish-macos-arm64
+          - release-linux-x64
+          - release-windows-x64
+          - release-windows-arm64
+          - release-macos-x64
+          - release-macos-arm64
 
 permissions:
   contents: read
 
 jobs:
   check:
-    if: ${{ inputs.action == 'check' || inputs.action == 'all' }}
+    if: ${{ inputs.action == 'check' || inputs.action == 'all' || startsWith(inputs.action, 'release-') }}
     name: Check source
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.x"
-
       - name: Compile Python source
         run: python -m py_compile qbdbcleaner.py
-
       - name: Parse Python source
         run: python -c "import ast, pathlib; ast.parse(pathlib.Path('qbdbcleaner.py').read_text(encoding='utf-8'))"
 
-  build-linux-x64:
-    needs: check
-    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-linux-x64') }}
-    name: Build Linux x64
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
-      - name: Build executable
-        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
-      - name: Package executable
-        run: zip -j qbdbcleaner-linux-x64.zip qbdbcleaner
-      - name: Upload package
-        uses: actions/upload-artifact@v7
-        with:
-          name: qbdbcleaner-linux-x64
-          path: qbdbcleaner-linux-x64.zip
-          archive: true
-          if-no-files-found: error
-          retention-days: 14
-
-  build-windows-x64:
-    needs: check
-    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-windows-x64') }}
-    name: Build Windows x64
-    runs-on: windows-2025
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
-      - name: Build executable
-        run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
-      - name: Package executable
-        shell: pwsh
-        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-x64.zip -Force
-      - name: Upload package
-        uses: actions/upload-artifact@v7
-        with:
-          name: qbdbcleaner-windows-x64
-          path: qbdbcleaner-windows-x64.zip
-          archive: true
-          if-no-files-found: error
-          retention-days: 14
-
-  build-windows-arm64:
-    needs: check
-    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-windows-arm64') }}
-    name: Build Windows ARM64
-    runs-on: windows-11-arm
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
-      - name: Build executable
-        run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
-      - name: Package executable
-        shell: pwsh
-        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-arm64.zip -Force
-      - name: Upload package
-        uses: actions/upload-artifact@v7
-        with:
-          name: qbdbcleaner-windows-arm64
-          path: qbdbcleaner-windows-arm64.zip
-          archive: true
-          if-no-files-found: error
-          retention-days: 14
-
-  build-macos-x64:
-    needs: check
-    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-macos-x64') }}
-    name: Build macOS x64
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
-      - name: Build executable
-        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
-      - name: Package executable
-        run: zip -j qbdbcleaner-macos-x64.zip qbdbcleaner
-      - name: Upload package
-        uses: actions/upload-artifact@v7
-        with:
-          name: qbdbcleaner-macos-x64
-          path: qbdbcleaner-macos-x64.zip
-          archive: true
-          if-no-files-found: error
-          retention-days: 14
-
-  build-macos-arm64:
-    needs: check
-    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-macos-arm64') }}
-    name: Build macOS ARM64
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
-      - name: Build executable
-        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
-      - name: Package executable
-        run: zip -j qbdbcleaner-macos-arm64.zip qbdbcleaner
-      - name: Upload package
-        uses: actions/upload-artifact@v7
-        with:
-          name: qbdbcleaner-macos-arm64
-          path: qbdbcleaner-macos-arm64.zip
-          archive: true
-          if-no-files-found: error
-          retention-days: 14
-
   prepare-release:
-    needs:
-      - build-linux-x64
-      - build-windows-x64
-      - build-windows-arm64
-      - build-macos-x64
-      - build-macos-arm64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-windows-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-macos-arm64.result == 'success') || startsWith(inputs.action, 'publish-')) }}
+    needs: check
+    if: ${{ always() && needs.check.result == 'success' && (inputs.action == 'all' || startsWith(inputs.action, 'release-')) }}
     name: Prepare GitHub Release
     runs-on: ubuntu-24.04
     permissions:
@@ -187,20 +46,18 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-
       - name: Read application version
         id: version
         shell: bash
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
+          if [[ ! "$VERSION" =~ ^[0-9]+(\\.[0-9]+){3}$ ]]; then
             echo "::error::VERSION must contain exactly four numeric components; got '$VERSION'."
             exit 1
           fi
           RELEASE_TAG="v$VERSION"
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "Release tag: $RELEASE_TAG"
-
       - name: Create release if missing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -218,228 +75,124 @@ jobs:
             fi
           done
 
-  publish-linux-x64:
-    needs: [build-linux-x64, prepare-release]
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-linux-x64' && needs.prepare-release.result == 'success')) }}
-    name: Publish Linux x64 release asset
+  release-linux-x64:
+    needs: [check, prepare-release]
+    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-linux-x64') }}
+    name: Build and publish Linux x64
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      actions: read
     steps:
-      - name: Find and download latest successful build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PIPELINE_ACTION: ${{ inputs.action }}
-          ARTIFACT_NAME: qbdbcleaner-linux-x64
-        shell: bash
-        run: |
-          mkdir -p dist
-
-          if [[ "$PIPELINE_ACTION" == "all" ]]; then
-            candidate_runs="$GITHUB_RUN_ID"
-          else
-            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
-          fi
-
-          found=false
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            echo "Checking run $run_id for $ARTIFACT_NAME"
-            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
-              echo "Downloaded $ARTIFACT_NAME from run $run_id"
-              found=true
-              break
-            fi
-          done <<< "$candidate_runs"
-
-          if [[ "$found" != true ]]; then
-            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
-            exit 1
-          fi
-      - name: Publish asset
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: Install Nuitka
+        run: python -m pip install nuitka
+      - name: Build executable
+        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+      - name: Package executable
+        run: zip -j qbdbcleaner-linux-x64.zip qbdbcleaner
+      - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" qbdbcleaner-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
-  publish-windows-x64:
-    needs: [build-windows-x64, prepare-release]
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-windows-x64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-windows-x64' && needs.prepare-release.result == 'success')) }}
-    name: Publish Windows x64 release asset
-    runs-on: ubuntu-24.04
+  release-windows-x64:
+    needs: [check, prepare-release]
+    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-windows-x64') }}
+    name: Build and publish Windows x64
+    runs-on: windows-2025
     permissions:
       contents: write
-      actions: read
     steps:
-      - name: Find and download latest successful build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PIPELINE_ACTION: ${{ inputs.action }}
-          ARTIFACT_NAME: qbdbcleaner-windows-x64
-        shell: bash
-        run: |
-          mkdir -p dist
-
-          if [[ "$PIPELINE_ACTION" == "all" ]]; then
-            candidate_runs="$GITHUB_RUN_ID"
-          else
-            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
-          fi
-
-          found=false
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            echo "Checking run $run_id for $ARTIFACT_NAME"
-            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
-              echo "Downloaded $ARTIFACT_NAME from run $run_id"
-              found=true
-              break
-            fi
-          done <<< "$candidate_runs"
-
-          if [[ "$found" != true ]]; then
-            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
-            exit 1
-          fi
-      - name: Publish asset
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: Install Nuitka
+        run: python -m pip install nuitka
+      - name: Build executable
+        run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+      - name: Package executable
+        shell: pwsh
+        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-x64.zip -Force
+      - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$env:RELEASE_TAG" qbdbcleaner-windows-x64.zip --clobber --repo "$env:GITHUB_REPOSITORY"
 
-  publish-windows-arm64:
-    needs: [build-windows-arm64, prepare-release]
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-windows-arm64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-windows-arm64' && needs.prepare-release.result == 'success')) }}
-    name: Publish Windows ARM64 release asset
-    runs-on: ubuntu-24.04
+  release-windows-arm64:
+    needs: [check, prepare-release]
+    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-windows-arm64') }}
+    name: Build and publish Windows ARM64
+    runs-on: windows-11-arm
     permissions:
       contents: write
-      actions: read
     steps:
-      - name: Find and download latest successful build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PIPELINE_ACTION: ${{ inputs.action }}
-          ARTIFACT_NAME: qbdbcleaner-windows-arm64
-        shell: bash
-        run: |
-          mkdir -p dist
-
-          if [[ "$PIPELINE_ACTION" == "all" ]]; then
-            candidate_runs="$GITHUB_RUN_ID"
-          else
-            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
-          fi
-
-          found=false
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            echo "Checking run $run_id for $ARTIFACT_NAME"
-            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
-              echo "Downloaded $ARTIFACT_NAME from run $run_id"
-              found=true
-              break
-            fi
-          done <<< "$candidate_runs"
-
-          if [[ "$found" != true ]]; then
-            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
-            exit 1
-          fi
-      - name: Publish asset
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: Install Nuitka
+        run: python -m pip install nuitka
+      - name: Build executable
+        run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+      - name: Package executable
+        shell: pwsh
+        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-arm64.zip -Force
+      - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-windows-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$env:RELEASE_TAG" qbdbcleaner-windows-arm64.zip --clobber --repo "$env:GITHUB_REPOSITORY"
 
-  publish-macos-x64:
-    needs: [build-macos-x64, prepare-release]
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-macos-x64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-macos-x64' && needs.prepare-release.result == 'success')) }}
-    name: Publish macOS x64 release asset
-    runs-on: ubuntu-24.04
+  release-macos-x64:
+    needs: [check, prepare-release]
+    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-macos-x64') }}
+    name: Build and publish macOS x64
+    runs-on: macos-15-intel
     permissions:
       contents: write
-      actions: read
     steps:
-      - name: Find and download latest successful build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PIPELINE_ACTION: ${{ inputs.action }}
-          ARTIFACT_NAME: qbdbcleaner-macos-x64
-        shell: bash
-        run: |
-          mkdir -p dist
-
-          if [[ "$PIPELINE_ACTION" == "all" ]]; then
-            candidate_runs="$GITHUB_RUN_ID"
-          else
-            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
-          fi
-
-          found=false
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            echo "Checking run $run_id for $ARTIFACT_NAME"
-            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
-              echo "Downloaded $ARTIFACT_NAME from run $run_id"
-              found=true
-              break
-            fi
-          done <<< "$candidate_runs"
-
-          if [[ "$found" != true ]]; then
-            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
-            exit 1
-          fi
-      - name: Publish asset
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: Install Nuitka
+        run: python -m pip install nuitka
+      - name: Build executable
+        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+      - name: Package executable
+        run: zip -j qbdbcleaner-macos-x64.zip qbdbcleaner
+      - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-macos-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" qbdbcleaner-macos-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
-  publish-macos-arm64:
-    needs: [build-macos-arm64, prepare-release]
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-macos-arm64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-macos-arm64' && needs.prepare-release.result == 'success')) }}
-    name: Publish macOS ARM64 release asset
-    runs-on: ubuntu-24.04
+  release-macos-arm64:
+    needs: [check, prepare-release]
+    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-macos-arm64') }}
+    name: Build and publish macOS ARM64
+    runs-on: macos-15
     permissions:
       contents: write
-      actions: read
     steps:
-      - name: Find and download latest successful build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PIPELINE_ACTION: ${{ inputs.action }}
-          ARTIFACT_NAME: qbdbcleaner-macos-arm64
-        shell: bash
-        run: |
-          mkdir -p dist
-
-          if [[ "$PIPELINE_ACTION" == "all" ]]; then
-            candidate_runs="$GITHUB_RUN_ID"
-          else
-            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
-          fi
-
-          found=false
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            echo "Checking run $run_id for $ARTIFACT_NAME"
-            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
-              echo "Downloaded $ARTIFACT_NAME from run $run_id"
-              found=true
-              break
-            fi
-          done <<< "$candidate_runs"
-
-          if [[ "$found" != true ]]; then
-            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
-            exit 1
-          fi
-      - name: Publish asset
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: Install Nuitka
+        run: python -m pip install nuitka
+      - name: Build executable
+        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+      - name: Package executable
+        run: zip -j qbdbcleaner-macos-arm64.zip qbdbcleaner
+      - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-macos-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
-
+        run: gh release upload "$RELEASE_TAG" qbdbcleaner-macos-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
