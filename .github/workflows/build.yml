@@ -22,7 +22,7 @@ on:
           - publish-macos-x64
           - publish-macos-arm64
       tag:
-        description: "Existing GitHub Release tag (required for publish actions and all)"
+        description: "Release version/tag (required for publish actions and all, e.g. v0.2.0)"
         type: string
         required: false
 
