@@ -13,4 +13,3 @@ Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 - All ~20 languages are offered with native-language names and translations;
   input accepts 2-letter codes (case-insensitive) or names in non-interactive
   mode; empty input defaults to English.
-- Version bumped to 0.3.0.4.
