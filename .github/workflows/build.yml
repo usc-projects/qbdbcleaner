@@ -85,15 +85,15 @@ jobs:
               (i for i in range(start, len(lines)) if lines[i].startswith("## [")),
               len(lines),
           )
-          notes = "\\n".join(lines[start:end]).strip()
-          if not notes or not re.search(r"^[-*]\\s+\\S", notes, re.MULTILINE):
+          notes = "\n".join(lines[start:end]).strip()
+          if not notes or not re.search(r"^[-*]\s+\\S", notes, re.MULTILINE):
               raise SystemExit(
                   f"::error::CHANGELOG.md section {heading} is empty or has no change entries."
               )
 
           delimiter = "CHANGELOG_" + uuid.uuid4().hex
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"release_notes<<{delimiter}\\n{notes}\\n{delimiter}\\n")
+              output.write(f"release_notes<<{delimiter}\n{notes}\n{delimiter}\n")
           print(f"Extracted release notes for {version}.")
           PY
       - name: Create release if missing
