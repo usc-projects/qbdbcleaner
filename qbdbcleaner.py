@@ -321,6 +321,49 @@ def save_config(config: dict) -> None:
     )
 
 
+def _select_index_by_input() -> int:
+    while True:
+        try:
+            raw = input("Language: ").strip()
+        except EOFError:
+            return 0
+        if raw == "":
+            return 0
+        lowered = raw.lower()
+        for i, (code, name) in enumerate(LANGUAGE_CHOICES):
+            if lowered == name.lower() or lowered == code:
+                return i
+        print("Invalid choice.")
+
+
+def _select_index_with_keys() -> int:
+    import termios
+    import tty
+
+    def getch():
+        return sys.stdin.read(1)
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        index = 0
+        while True:
+            ch = getch()
+            if ch == '\x1b':
+                seq = getch() + getch()
+                if seq == '[A':
+                    index = (index - 1) % len(LANGUAGE_CHOICES)
+                elif seq == '[B':
+                    index = (index + 1) % len(LANGUAGE_CHOICES)
+            elif ch in ('\r', '\n'):
+                return index
+            elif ch == '\x03':
+                raise KeyboardInterrupt
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
 def select_language() -> str:
     config = load_config()
     lang = config.get("language")
@@ -330,24 +373,11 @@ def select_language() -> str:
     print("Choose language:")
     for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1):
         print(f"{i}. {name}")
-    while True:
-        try:
-            raw = input("Language: ").strip()
-        except EOFError:
-            lang = TRANSLATION_FALLBACK
-            break
-        if raw == "":
-            lang = TRANSLATION_FALLBACK
-            break
-        lowered = raw.lower()
-        for code, name in LANGUAGE_CHOICES:
-            if lowered == name.lower() or lowered == code:
-                lang = code
-                break
-        else:
-            print("Invalid choice.")
-            continue
-        break
+    if sys.stdin.isatty():
+        index = _select_index_with_keys()
+    else:
+        index = _select_index_by_input()
+    lang = LANGUAGE_CHOICES[index][0]
 
     config["language"] = lang
     save_config(config)

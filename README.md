@@ -5,7 +5,7 @@
 **A qBittorrent SQLite database cleaner written in Python.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.1.2-green.svg)
+![Version](https://img.shields.io/badge/version-0.2.0.3-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 The tool inspects the qBittorrent resume-data SQLite database and reclaims
