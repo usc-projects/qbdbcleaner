@@ -86,7 +86,7 @@ jobs:
               len(lines),
           )
           notes = "\n".join(lines[start:end]).strip()
-          if not notes or not re.search(r"^[-*]\s+\\S", notes, re.MULTILINE):
+          if not notes or not re.search(r"^[-*]\s+\S", notes, re.MULTILINE):
               raise SystemExit(
                   f"::error::CHANGELOG.md section {heading} is empty or has no change entries."
               )
