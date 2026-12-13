@@ -16,13 +16,11 @@ on:
           - build-windows-arm64
           - build-macos-x64
           - build-macos-arm64
-          - build-source
           - publish-linux-x64
           - publish-windows-x64
           - publish-windows-arm64
           - publish-macos-x64
           - publish-macos-arm64
-          - publish-source
 
 permissions:
   contents: read
@@ -173,24 +171,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  build-source:
-    needs: check
-    if: ${{ always() && ((inputs.action == 'all' && needs.check.result == 'success') || inputs.action == 'build-source') }}
-    name: Build source archive
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: Create source archive
-        run: git archive --format=tar.gz --prefix=qbdbcleaner/ HEAD > source.tar.gz
-      - name: Upload source archive
-        uses: actions/upload-artifact@v7
-        with:
-          name: source-tarball
-          path: source.tar.gz
-          archive: true
-          if-no-files-found: error
-          retention-days: 14
-
   prepare-release:
     needs:
       - build-linux-x64
@@ -198,8 +178,7 @@ jobs:
       - build-windows-arm64
       - build-macos-x64
       - build-macos-arm64
-      - build-source
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-windows-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-macos-arm64.result == 'success' && needs.build-source.result == 'success') || startsWith(inputs.action, 'publish-')) }}
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-windows-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-macos-arm64.result == 'success') || startsWith(inputs.action, 'publish-')) }}
     name: Prepare GitHub Release
     runs-on: ubuntu-24.04
     permissions:
@@ -230,9 +209,9 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists."
           else
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG. Official source archive: source.tar.gz. GitHub also displays automatically generated source snapshots; they are not the packaged release source." --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG." --repo "$GITHUB_REPOSITORY"
           fi
-          gh release edit "$RELEASE_TAG" --notes "Release $RELEASE_TAG. Official source archive: source.tar.gz. GitHub also displays automatically generated source snapshots; they are not the packaged release source." --repo "$GITHUB_REPOSITORY"
+          gh release edit "$RELEASE_TAG" --notes "Release $RELEASE_TAG." --repo "$GITHUB_REPOSITORY"
           for legacy_asset in qbdbcleaner qbdbcleaner.exe; do
             if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[].name" | grep -Fxq "$legacy_asset"; then
               gh release delete-asset "$RELEASE_TAG" "$legacy_asset" --yes --repo "$GITHUB_REPOSITORY"
@@ -464,44 +443,3 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner-macos-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
 
-  publish-source:
-    needs: [build-source, prepare-release]
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-source.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-source' && needs.prepare-release.result == 'success')) }}
-    name: Publish source archive
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Find and download source archive
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PIPELINE_ACTION: ${{ inputs.action }}
-        shell: bash
-        run: |
-          mkdir -p dist
-          if [[ "$PIPELINE_ACTION" == "all" ]]; then
-            candidate_runs="$GITHUB_RUN_ID"
-          else
-            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
-          fi
-
-          found=false
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            if gh run download "$run_id" --name source-tarball --dir dist --repo "$GITHUB_REPOSITORY"; then
-              echo "Downloaded source.tar.gz from run $run_id"
-              found=true
-              break
-            fi
-          done <<< "$candidate_runs"
-
-          if [[ "$found" != true ]]; then
-            echo "::error::No successful source archive was found."
-            exit 1
-          fi
-      - name: Publish source archive
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/source.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
