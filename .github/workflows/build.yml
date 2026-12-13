@@ -25,10 +25,6 @@ on:
         description: "Existing GitHub Release tag (required for publish actions and all)"
         type: string
         required: false
-      build_run_id:
-        description: "Workflow run ID containing the build artifact (required for standalone publish)"
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -167,29 +163,74 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  prepare-release:
+    needs:
+      - build-linux-x64
+      - build-windows-x64
+      - build-windows-arm64
+      - build-macos-x64
+      - build-macos-arm64
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.build-windows-x64.result == 'success' && needs.build-windows-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-macos-arm64.result == 'success') || startsWith(inputs.action, 'publish-')) }}
+    name: Prepare GitHub Release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          test -n "$RELEASE_TAG" || { echo "::error::A release tag is required."; exit 1; }
+      - name: Create release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists."
+          else
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "Release $RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+          fi
+
   publish-linux-x64:
-    needs: build-linux-x64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success') || inputs.action == 'publish-linux-x64') }}
+    needs: [build-linux-x64, prepare-release]
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-linux-x64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-linux-x64' && needs.prepare-release.result == 'success')) }}
     name: Publish Linux x64 release asset
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Validate publish inputs
+      - name: Find and download latest successful build
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          BUILD_RUN_ID: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
+          GH_TOKEN: ${{ github.token }}
+          PIPELINE_ACTION: ${{ inputs.action }}
+          ARTIFACT_NAME: qbdbcleaner-linux-x64
+        shell: bash
         run: |
-          test -n "$RELEASE_TAG" || { echo "::error::A release tag is required."; exit 1; }
-          test -n "$BUILD_RUN_ID" || { echo "::error::A build run ID is required."; exit 1; }
-      - name: Download build artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: qbdbcleaner-linux-x64
-          path: dist
-          run-id: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
-          github-token: ${{ github.token }}
+          mkdir -p dist
+
+          if [[ "$PIPELINE_ACTION" == "all" ]]; then
+            candidate_runs="$GITHUB_RUN_ID"
+          else
+            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
+          fi
+
+          found=false
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            echo "Checking run $run_id for $ARTIFACT_NAME"
+            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
+              echo "Downloaded $ARTIFACT_NAME from run $run_id"
+              found=true
+              break
+            fi
+          done <<< "$candidate_runs"
+
+          if [[ "$found" != true ]]; then
+            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
+            exit 1
+          fi
       - name: Publish asset
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,28 +238,44 @@ jobs:
         run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-windows-x64:
-    needs: build-windows-x64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-windows-x64.result == 'success') || inputs.action == 'publish-windows-x64') }}
+    needs: [build-windows-x64, prepare-release]
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-windows-x64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-windows-x64' && needs.prepare-release.result == 'success')) }}
     name: Publish Windows x64 release asset
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Validate publish inputs
+      - name: Find and download latest successful build
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          BUILD_RUN_ID: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
+          GH_TOKEN: ${{ github.token }}
+          PIPELINE_ACTION: ${{ inputs.action }}
+          ARTIFACT_NAME: qbdbcleaner-windows-x64
+        shell: bash
         run: |
-          test -n "$RELEASE_TAG" || { echo "::error::A release tag is required."; exit 1; }
-          test -n "$BUILD_RUN_ID" || { echo "::error::A build run ID is required."; exit 1; }
-      - name: Download build artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: qbdbcleaner-windows-x64
-          path: dist
-          run-id: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
-          github-token: ${{ github.token }}
+          mkdir -p dist
+
+          if [[ "$PIPELINE_ACTION" == "all" ]]; then
+            candidate_runs="$GITHUB_RUN_ID"
+          else
+            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
+          fi
+
+          found=false
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            echo "Checking run $run_id for $ARTIFACT_NAME"
+            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
+              echo "Downloaded $ARTIFACT_NAME from run $run_id"
+              found=true
+              break
+            fi
+          done <<< "$candidate_runs"
+
+          if [[ "$found" != true ]]; then
+            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
+            exit 1
+          fi
       - name: Publish asset
         env:
           GH_TOKEN: ${{ github.token }}
@@ -226,28 +283,44 @@ jobs:
         run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner.exe --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-windows-arm64:
-    needs: build-windows-arm64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-windows-arm64.result == 'success') || inputs.action == 'publish-windows-arm64') }}
+    needs: [build-windows-arm64, prepare-release]
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-windows-arm64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-windows-arm64' && needs.prepare-release.result == 'success')) }}
     name: Publish Windows ARM64 release asset
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Validate publish inputs
+      - name: Find and download latest successful build
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          BUILD_RUN_ID: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
+          GH_TOKEN: ${{ github.token }}
+          PIPELINE_ACTION: ${{ inputs.action }}
+          ARTIFACT_NAME: qbdbcleaner-windows-arm64
+        shell: bash
         run: |
-          test -n "$RELEASE_TAG" || { echo "::error::A release tag is required."; exit 1; }
-          test -n "$BUILD_RUN_ID" || { echo "::error::A build run ID is required."; exit 1; }
-      - name: Download build artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: qbdbcleaner-windows-arm64
-          path: dist
-          run-id: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
-          github-token: ${{ github.token }}
+          mkdir -p dist
+
+          if [[ "$PIPELINE_ACTION" == "all" ]]; then
+            candidate_runs="$GITHUB_RUN_ID"
+          else
+            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
+          fi
+
+          found=false
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            echo "Checking run $run_id for $ARTIFACT_NAME"
+            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
+              echo "Downloaded $ARTIFACT_NAME from run $run_id"
+              found=true
+              break
+            fi
+          done <<< "$candidate_runs"
+
+          if [[ "$found" != true ]]; then
+            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
+            exit 1
+          fi
       - name: Publish asset
         env:
           GH_TOKEN: ${{ github.token }}
@@ -255,28 +328,44 @@ jobs:
         run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner.exe --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-macos-x64:
-    needs: build-macos-x64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-macos-x64.result == 'success') || inputs.action == 'publish-macos-x64') }}
+    needs: [build-macos-x64, prepare-release]
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-macos-x64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-macos-x64' && needs.prepare-release.result == 'success')) }}
     name: Publish macOS x64 release asset
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Validate publish inputs
+      - name: Find and download latest successful build
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          BUILD_RUN_ID: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
+          GH_TOKEN: ${{ github.token }}
+          PIPELINE_ACTION: ${{ inputs.action }}
+          ARTIFACT_NAME: qbdbcleaner-macos-x64
+        shell: bash
         run: |
-          test -n "$RELEASE_TAG" || { echo "::error::A release tag is required."; exit 1; }
-          test -n "$BUILD_RUN_ID" || { echo "::error::A build run ID is required."; exit 1; }
-      - name: Download build artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: qbdbcleaner-macos-x64
-          path: dist
-          run-id: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
-          github-token: ${{ github.token }}
+          mkdir -p dist
+
+          if [[ "$PIPELINE_ACTION" == "all" ]]; then
+            candidate_runs="$GITHUB_RUN_ID"
+          else
+            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
+          fi
+
+          found=false
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            echo "Checking run $run_id for $ARTIFACT_NAME"
+            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
+              echo "Downloaded $ARTIFACT_NAME from run $run_id"
+              found=true
+              break
+            fi
+          done <<< "$candidate_runs"
+
+          if [[ "$found" != true ]]; then
+            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
+            exit 1
+          fi
       - name: Publish asset
         env:
           GH_TOKEN: ${{ github.token }}
@@ -284,28 +373,44 @@ jobs:
         run: gh release upload "$RELEASE_TAG" dist/qbdbcleaner --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-macos-arm64:
-    needs: build-macos-arm64
-    if: ${{ always() && ((inputs.action == 'all' && needs.build-macos-arm64.result == 'success') || inputs.action == 'publish-macos-arm64') }}
+    needs: [build-macos-arm64, prepare-release]
+    if: ${{ always() && ((inputs.action == 'all' && needs.build-macos-arm64.result == 'success' && needs.prepare-release.result == 'success') || (inputs.action == 'publish-macos-arm64' && needs.prepare-release.result == 'success')) }}
     name: Publish macOS ARM64 release asset
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Validate publish inputs
+      - name: Find and download latest successful build
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          BUILD_RUN_ID: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
+          GH_TOKEN: ${{ github.token }}
+          PIPELINE_ACTION: ${{ inputs.action }}
+          ARTIFACT_NAME: qbdbcleaner-macos-arm64
+        shell: bash
         run: |
-          test -n "$RELEASE_TAG" || { echo "::error::A release tag is required."; exit 1; }
-          test -n "$BUILD_RUN_ID" || { echo "::error::A build run ID is required."; exit 1; }
-      - name: Download build artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: qbdbcleaner-macos-arm64
-          path: dist
-          run-id: ${{ inputs.action == 'all' && github.run_id || inputs.build_run_id }}
-          github-token: ${{ github.token }}
+          mkdir -p dist
+
+          if [[ "$PIPELINE_ACTION" == "all" ]]; then
+            candidate_runs="$GITHUB_RUN_ID"
+          else
+            candidate_runs="$(gh run list --workflow build.yml --branch master --status success --limit 100 --json databaseId --jq '.[].databaseId')"
+          fi
+
+          found=false
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            echo "Checking run $run_id for $ARTIFACT_NAME"
+            if gh run download "$run_id" --name "$ARTIFACT_NAME" --dir dist --repo "$GITHUB_REPOSITORY"; then
+              echo "Downloaded $ARTIFACT_NAME from run $run_id"
+              found=true
+              break
+            fi
+          done <<< "$candidate_runs"
+
+          if [[ "$found" != true ]]; then
+            echo "::error::No successful build artifact named $ARTIFACT_NAME was found."
+            exit 1
+          fi
       - name: Publish asset
         env:
           GH_TOKEN: ${{ github.token }}
