@@ -314,24 +314,36 @@ def find_database() -> Path | None:
 
 
 def qbittorrent_is_running() -> bool:
-    # Prefer psutil; fall back to platform-specific process checks.
+    # Optional psutil check first.
     try:
         import psutil
-
-        for proc in psutil.process_iter(["name"]):
-            try:
-                name = proc.info["name"] or ""
-            except Exception:
-                continue
-            if "qbittorrent" in name.lower():
-                return True
     except ImportError:
-        pass
+        psutil = None
+    if psutil is not None:
+        try:
+            for proc in psutil.process_iter(["name"]):
+                try:
+                    name = proc.info["name"] or ""
+                except Exception:
+                    continue
+                if "qbittorrent" in name.lower():
+                    return True
+        except Exception:
+            raise RuntimeError(
+                "Unable to determine whether qBittorrent is running."
+            )
+        return False
 
     if sys.platform == "linux":
         import os
 
-        for pid in os.listdir("/proc"):
+        try:
+            pids = os.listdir("/proc")
+        except OSError:
+            raise RuntimeError(
+                "Unable to determine whether qBittorrent is running."
+            )
+        for pid in pids:
             if not pid.isdigit():
                 continue
             try:
@@ -351,19 +363,28 @@ def qbittorrent_is_running() -> bool:
             proc = subprocess.run(
                 ["tasklist"], capture_output=True, text=True, timeout=5
             )
+            if proc.returncode != 0:
+                raise RuntimeError(
+                    "Unable to determine whether qBittorrent is running."
+                )
             return "qbittorrent" in proc.stdout.lower()
-        else:
-            proc = subprocess.run(
-                ["pgrep", "-l", "qbittorrent"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            return proc.returncode == 0
+        proc = subprocess.run(
+            ["pgrep", "-l", "qbittorrent"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
     except (OSError, subprocess.SubprocessError):
         raise RuntimeError(
             "Unable to determine whether qBittorrent is running."
         )
+    if proc.returncode == 0:
+        return True
+    if proc.returncode == 1:
+        return False
+    raise RuntimeError(
+        "Unable to determine whether qBittorrent is running."
+    )
 
 
 def human_size(value: int) -> str:
@@ -512,7 +533,9 @@ def _arrow_keys_available() -> bool:
         return False
 
 
-def _arrow_selection(title: str, options: list[str], initial: int) -> int:
+def _arrow_selection(
+    title: str, options: list[str], initial: int, numbered: bool = True
+) -> int:
     import select
     import termios
     import tty
@@ -526,16 +549,15 @@ def _arrow_selection(title: str, options: list[str], initial: int) -> int:
 
     def redraw() -> None:
         sys.stdout.write("\x1b[2J")
-        for line in _menu_lines(title, options, current=index):
+        for line in _menu_lines(title, options, current=index, numbered=numbered):
             sys.stdout.write(line + "\n")
         sys.stdout.flush()
 
     try:
-        tty.setraw(fd)
-    except Exception:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
-        raise TerminalSetupError()
-    try:
+        try:
+            tty.setraw(fd)
+        except Exception:
+            raise TerminalSetupError()
         redraw()
         while True:
             ch = sys.stdin.read(1)
@@ -559,41 +581,73 @@ def _arrow_selection(title: str, options: list[str], initial: int) -> int:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-def _arrow_selection_windows(title: str, options: list[str], initial: int) -> int:
+def _enable_windows_vt():
+    """Enable VT processing on Windows; return a restore callable."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    std_output_handle = -11  # STD_OUTPUT_HANDLE
+    enable_vt = 0x0004  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+    try:
+        mode = kernel32.GetConsoleMode(std_output_handle)
+        if not mode:
+            return None
+        kernel32.SetConsoleMode(std_output_handle, mode | enable_vt)
+    except Exception:
+        return None
+
+    def restore() -> None:
+        try:
+            kernel32.SetConsoleMode(std_output_handle, mode)
+        except Exception:
+            pass
+
+    return restore
+
+
+def _arrow_selection_windows(
+    title: str, options: list[str], initial: int, numbered: bool = True
+) -> int:
     import msvcrt
 
+    vt_restore = _enable_windows_vt()
+    if vt_restore is None:
+        # Interactive rendering is unavailable (VT support missing).
+        raise TerminalSetupError()
     index = initial
 
     def redraw() -> None:
         sys.stdout.write("\x1b[2J")
-        for line in _menu_lines(title, options, current=index):
+        for line in _menu_lines(title, options, current=index, numbered=numbered):
             sys.stdout.write(line + "\n")
         sys.stdout.flush()
 
-    redraw()
-    while True:
-        try:
+    try:
+        redraw()
+        while True:
             ch = msvcrt.getwch()
-        except Exception:
-            raise SelectionCancelled()
-        if ch in ("\r", "\n"):
-            return index
-        if ch == "\x1b":
-            try:
-                c1 = msvcrt.getwch()
-                c2 = msvcrt.getwch()
-            except Exception:
+            if ch in ("\r", "\n"):
+                return index
+            if ch == "\x1b":
+                # Lone Esc cancels immediately; no further input is read.
                 raise SelectionCancelled()
-            if c1 == "[" and c2 in "ABCD":
-                if c2 == "A":
+            if ch == "\x03":
+                raise SelectionCancelled()
+            if ch in ("\x00", "\xe0"):
+                # Prefix of a special key: the next getwch() returns
+                # the key code ("H" for up, "P" for down).
+                code = msvcrt.getwch()
+                if code == "H":
                     index = (index - 1) % len(options)
-                elif c2 == "B":
+                    redraw()
+                elif code == "P":
                     index = (index + 1) % len(options)
-            else:
-                raise SelectionCancelled()
-            redraw()
-        elif ch == "\x03":
-            raise SelectionCancelled()
+                    redraw()
+            # Any other key is ignored.
+    finally:
+        vt_restore()
 
 
 def _input_selection(
@@ -662,9 +716,9 @@ def choose_from_list(
     if sys.stdin.isatty():
         try:
             if sys.platform == "win32":
-                return _arrow_selection_windows(title, options, initial)
+                return _arrow_selection_windows(title, options, initial, numbered)
             if _arrow_keys_available():
-                return _arrow_selection(title, options, initial)
+                return _arrow_selection(title, options, initial, numbered)
         except KeyboardInterrupt:
             raise SelectionCancelled()
         except TerminalSetupError:
@@ -784,8 +838,12 @@ def translate(key: str) -> str:
 def main() -> int:
     select_language()
 
-    if qbittorrent_is_running():
-        print(translate("qbittorrent_running"))
+    try:
+        if qbittorrent_is_running():
+            print(translate("qbittorrent_running"))
+            return 1
+    except RuntimeError:
+        print(translate("qbittorrent_check_failed"))
         return 1
 
     db_path = find_database()

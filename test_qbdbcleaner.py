@@ -1,11 +1,14 @@
 """Unit tests for qbdbcleaner.py (stdlib unittest only)."""
 
 import importlib.util
+import io
 import json
 import sqlite3
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 def load_module():
@@ -219,5 +222,482 @@ class LanguageOptionsTest(unittest.TestCase):
         self.assertEqual(idx, 7)
 
 
+
+
+class FakeStdin:
+    def __init__(self, data=()):
+        self._data = list(data)
+
+    def fileno(self):
+        return 0
+
+    def read(self, n=1):
+        if not self._data:
+            return ""
+        return self._data.pop(0)
+
+
+class FakeMsvcrt:
+    def __init__(self, keys):
+        self._keys = list(keys)
+        self.reads = []
+
+    def getwch(self):
+        if not self._keys:
+            raise AssertionError("unexpected extra getwch() call")
+        self.reads.append(self._keys.pop(0))
+        return self.reads[-1]
+
+
+class BrokenMsvcrt:
+    def getwch(self):
+        raise OSError("simulated read error")
+
+
+class FakeCompleted:
+    def __init__(self, stdout="", returncode=0):
+        self.stdout = stdout
+        self.returncode = returncode
+
+
+class FakeFile:
+    def __init__(self, data):
+        self._data = data
+
+    def read(self):
+        return self._data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class BadInfoProc:
+    @property
+    def info(self):
+        raise PermissionError("denied")
+
+
+class FakePsutilProc:
+    def __init__(self, name):
+        self.info = {"name": name}
+
+
+class FakePsutil:
+    def __init__(self, procs=None, error=None):
+        self._procs = procs if procs is not None else []
+        self._error = error
+
+    def process_iter(self, attrs):
+        if self._error is not None:
+            raise self._error
+        return self._procs
+
+
+class WindowsBackendTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def run_windows(self, msvcrt, options=None, initial=0, numbered=True):
+        restore = mock.Mock()
+        stdout = io.StringIO()
+        with mock.patch.dict(sys.modules, {"msvcrt": msvcrt}), \
+             mock.patch.object(self.q, "_enable_windows_vt", return_value=restore), \
+             mock.patch("sys.stdout", stdout):
+            idx = self.q._arrow_selection_windows(
+                "Pick:",
+                options if options is not None else ["A", "B", "C"],
+                initial,
+                numbered,
+            )
+        return idx, restore, stdout.getvalue()
+
+    def test_up_moves_selection_up(self):
+        fake = FakeMsvcrt(["\xe0", "H", "\r"])
+        idx, restore, _ = self.run_windows(fake)
+        self.assertEqual(idx, 2)  # 0 -> up -> (0-1) % 3 = 2
+        restore.assert_called_once()
+
+    def test_down_moves_selection_down(self):
+        fake = FakeMsvcrt(["\xe0", "P", "\r"])
+        idx, restore, _ = self.run_windows(fake)
+        self.assertEqual(idx, 1)
+        restore.assert_called_once()
+
+    def test_wrap_around_boundaries(self):
+        fake = FakeMsvcrt(["\xe0", "P", "\xe0", "P", "\r"])
+        idx, _, _ = self.run_windows(fake, options=["A", "B"])
+        # 0 -> down -> 1 -> down -> 0 (wrap)
+        self.assertEqual(idx, 0)
+
+    def test_enter_confirms_current(self):
+        idx, restore, _ = self.run_windows(FakeMsvcrt(["\r"]), initial=1)
+        self.assertEqual(idx, 1)
+        restore.assert_called_once()
+
+    def test_lone_esc_cancels_without_extra_reads(self):
+        fake = FakeMsvcrt(["\x1b"])
+        restore = mock.Mock()
+        with mock.patch.dict(sys.modules, {"msvcrt": fake}), \
+             mock.patch.object(self.q, "_enable_windows_vt", return_value=restore), \
+             mock.patch("sys.stdout", io.StringIO()):
+            with self.assertRaises(self.q.SelectionCancelled):
+                self.q._arrow_selection_windows("Pick:", ["A", "B"], 0)
+        self.assertEqual(fake.reads, ["\x1b"])
+        restore.assert_called_once()
+
+    def test_ctrl_c_cancels(self):
+        with self.assertRaises(self.q.SelectionCancelled):
+            self.run_windows(FakeMsvcrt(["\x03"]))
+
+    def test_unknown_key_is_ignored(self):
+        fake = FakeMsvcrt(["x", "\r"])
+        idx, _, _ = self.run_windows(fake)
+        self.assertEqual(idx, 0)
+        self.assertEqual(fake.reads, ["x", "\r"])
+
+    def test_unknown_special_key_is_ignored(self):
+        fake = FakeMsvcrt(["\xe0", "F", "\r"])
+        idx, _, _ = self.run_windows(fake)
+        self.assertEqual(idx, 0)
+
+    def test_read_error_propagates(self):
+        with self.assertRaises(OSError):
+            self.run_windows(BrokenMsvcrt())
+
+    def test_read_error_still_restores_vt(self):
+        restore = mock.Mock()
+        with mock.patch.dict(sys.modules, {"msvcrt": BrokenMsvcrt()}), \
+             mock.patch.object(self.q, "_enable_windows_vt", return_value=restore), \
+             mock.patch("sys.stdout", io.StringIO()):
+            with self.assertRaises(OSError):
+                self.q._arrow_selection_windows("Pick:", ["A"], 0)
+        restore.assert_called_once()
+
+    def test_numbered_true_shows_numbers(self):
+        _, _, out = self.run_windows(FakeMsvcrt(["\r"]), options=["A", "B"])
+        self.assertIn("1. A", out)
+
+    def test_numbered_false_hides_numbers(self):
+        _, _, out = self.run_windows(FakeMsvcrt(["\r"]), options=["A", "B"], numbered=False)
+        self.assertNotIn("1. A", out)
+        self.assertIn("A", out)
+
+
+class PosixBackendTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_tcgetattr_error_raises_terminal_setup(self):
+        with mock.patch("sys.stdin", FakeStdin([])), \
+             mock.patch("termios.tcgetattr", side_effect=OSError):
+            with self.assertRaises(self.q.TerminalSetupError):
+                self.q._arrow_selection("Pick:", ["A"], 0)
+
+    def test_setraw_error_raises_terminal_setup_and_restores(self):
+        old = object()
+        with mock.patch("sys.stdin", FakeStdin([])), \
+             mock.patch("termios.tcgetattr", return_value=old), \
+             mock.patch("tty.setraw", side_effect=OSError), \
+             mock.patch("termios.tcsetattr") as tcsetattr:
+            with self.assertRaises(self.q.TerminalSetupError):
+                self.q._arrow_selection("Pick:", ["A"], 0)
+            tcsetattr.assert_called_once()
+            self.assertIs(tcsetattr.call_args[0][2], old)
+
+    def test_cancel_restores_terminal(self):
+        old = object()
+        with mock.patch("sys.stdin", FakeStdin(["\x03"])), \
+             mock.patch("termios.tcgetattr", return_value=old), \
+             mock.patch("tty.setraw"), \
+             mock.patch("termios.tcsetattr") as tcsetattr, \
+             mock.patch("sys.stdout", io.StringIO()):
+            with self.assertRaises(self.q.SelectionCancelled):
+                self.q._arrow_selection("Pick:", ["A", "B"], 0)
+            tcsetattr.assert_called_once()
+            self.assertIs(tcsetattr.call_args[0][2], old)
+
+    def test_numbered_true_in_posix_backend(self):
+        out = io.StringIO()
+        with mock.patch("sys.stdin", FakeStdin(["\r"])), \
+             mock.patch("termios.tcgetattr", return_value=object()), \
+             mock.patch("tty.setraw"), \
+             mock.patch("termios.tcsetattr"), \
+             mock.patch("sys.stdout", out):
+            idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, True)
+        self.assertEqual(idx, 0)
+        self.assertIn("1. A", out.getvalue())
+
+    def test_numbered_false_in_posix_backend(self):
+        out = io.StringIO()
+        with mock.patch("sys.stdin", FakeStdin(["\r"])), \
+             mock.patch("termios.tcgetattr", return_value=object()), \
+             mock.patch("tty.setraw"), \
+             mock.patch("termios.tcsetattr"), \
+             mock.patch("sys.stdout", out):
+            idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, False)
+        self.assertEqual(idx, 0)
+        self.assertNotIn("1. A", out.getvalue())
+
+    def test_terminal_setup_error_falls_back_to_text_input(self):
+        def bad_tcgetattr(fd):
+            raise OSError("no tty")
+
+        fake_stdin = mock.Mock()
+        fake_stdin.isatty.return_value = True
+        set_input(["1"])
+        with mock.patch("sys.stdin", fake_stdin), \
+             mock.patch("termios.tcgetattr", side_effect=bad_tcgetattr):
+            idx = self.q.choose_from_list("Pick:", ["A", "B"], initial=0)
+        self.assertEqual(idx, 0)
+
+
+class InputSelectionNumberedTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_numbered_true_shows_numbers(self):
+        out = io.StringIO()
+        set_input(["1"])
+        with mock.patch("sys.stdout", out):
+            idx = self.q._input_selection("Pick:", ["A", "B"], 0, "default", None)
+        self.assertEqual(idx, 0)
+        self.assertIn("1. A", out.getvalue())
+
+    def test_numbered_false_hides_numbers(self):
+        out = io.StringIO()
+        set_input(["1"])
+        with mock.patch("sys.stdout", out):
+            idx = self.q._input_selection(
+                "Pick:", ["A", "B"], 0, "default", None, numbered=False
+            )
+        self.assertEqual(idx, 0)
+        self.assertNotIn("1. A", out.getvalue())
+
+
+class QbittorrentIsRunningTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def without_psutil(self):
+        return mock.patch.dict(sys.modules, {"psutil": None})
+
+    def test_windows_found(self):
+        with self.without_psutil(), mock.patch("sys.platform", "win32"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(
+                stdout="qbittorrent.exe 1234 Console 1", returncode=0
+            )
+            self.assertTrue(self.q.qbittorrent_is_running())
+
+    def test_windows_not_found(self):
+        with self.without_psutil(), mock.patch("sys.platform", "win32"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(
+                stdout="other.exe 1 Console", returncode=0
+            )
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+    def test_windows_command_error(self):
+        with self.without_psutil(), mock.patch("sys.platform", "win32"), \
+             mock.patch("subprocess.run", side_effect=OSError("tasklist missing")):
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_windows_nonzero_returncode(self):
+        with self.without_psutil(), mock.patch("sys.platform", "win32"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(stdout="", returncode=5)
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_macos_found(self):
+        with self.without_psutil(), mock.patch("sys.platform", "darwin"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(stdout="1234 qbittorrent", returncode=0)
+            self.assertTrue(self.q.qbittorrent_is_running())
+
+    def test_macos_not_found(self):
+        with self.without_psutil(), mock.patch("sys.platform", "darwin"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(stdout="", returncode=1)
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+    def test_macos_other_returncode(self):
+        with self.without_psutil(), mock.patch("sys.platform", "darwin"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(stdout="", returncode=2)
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_macos_command_error(self):
+        with self.without_psutil(), mock.patch("sys.platform", "darwin"), \
+             mock.patch("subprocess.run", side_effect=OSError("pgrep missing")):
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_linux_found(self):
+        with self.without_psutil(), mock.patch("sys.platform", "linux"), \
+             mock.patch("os.listdir", return_value=["1"]), \
+             mock.patch("builtins.open", return_value=FakeFile(b"qbittorrent --something")):
+            self.assertTrue(self.q.qbittorrent_is_running())
+
+    def test_linux_not_found(self):
+        with self.without_psutil(), mock.patch("sys.platform", "linux"), \
+             mock.patch("os.listdir", return_value=["1"]), \
+             mock.patch("builtins.open", return_value=FakeFile(b"other --something")):
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+    def test_linux_pid_error_is_skipped(self):
+        with self.without_psutil(), mock.patch("sys.platform", "linux"), \
+             mock.patch("os.listdir", return_value=["1"]), \
+             mock.patch("builtins.open", side_effect=OSError("permission denied")):
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+    def test_linux_listdir_error_raises(self):
+        with self.without_psutil(), mock.patch("sys.platform", "linux"), \
+             mock.patch("os.listdir", side_effect=OSError("no /proc")):
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_psutil_found(self):
+        fake = FakePsutil([FakePsutilProc("qbittorrent.exe")])
+        with mock.patch.dict(sys.modules, {"psutil": fake}):
+            self.assertTrue(self.q.qbittorrent_is_running())
+
+    def test_psutil_not_found(self):
+        fake = FakePsutil([FakePsutilProc("other.exe")])
+        with mock.patch.dict(sys.modules, {"psutil": fake}):
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+    def test_psutil_iteration_error_raises(self):
+        fake = FakePsutil(error=RuntimeError("boom"))
+        with mock.patch.dict(sys.modules, {"psutil": fake}):
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_psutil_bad_proc_info_is_skipped(self):
+        fake = FakePsutil([BadInfoProc(), FakePsutilProc("other.exe")])
+        with mock.patch.dict(sys.modules, {"psutil": fake}):
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+
+class MainQbittorrentTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_runtime_error_blocks_database_search(self):
+        out = io.StringIO()
+        with mock.patch.object(self.q, "select_language", lambda: "en"), \
+             mock.patch.object(
+                 self.q, "qbittorrent_is_running", side_effect=RuntimeError
+             ), \
+             mock.patch.object(self.q, "find_database") as find_db, \
+             mock.patch("sys.stdout", out):
+            rc = self.q.main()
+        self.assertEqual(rc, 1)
+        find_db.assert_not_called()
+        self.assertIn(
+            "Unable to determine whether qBittorrent is running.",
+            out.getvalue(),
+        )
+
+    def test_running_qbittorrent_stops_before_database(self):
+        out = io.StringIO()
+        with mock.patch.object(self.q, "select_language", lambda: "en"), \
+             mock.patch.object(self.q, "qbittorrent_is_running", return_value=True), \
+             mock.patch.object(self.q, "find_database") as find_db, \
+             mock.patch("sys.stdout", out):
+            rc = self.q.main()
+        self.assertEqual(rc, 1)
+        find_db.assert_not_called()
+        self.assertIn(
+            "qBittorrent is running. Close it and try again.",
+            out.getvalue(),
+        )
+
+
+class TranslateFallbackTest(unittest.TestCase):
+    def test_missing_key_falls_back_to_english(self):
+        q = load_module()
+        q._ACTIVE_LANGUAGE = "ru"
+        self.assertEqual(
+            q.translate("qbittorrent_check_failed"),
+            "Unable to determine whether qBittorrent is running.",
+        )
+
+
+class WindowsVtEnableTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_enable_windows_vt_sets_and_restores_mode(self):
+        q = self.q
+        mode = 0x0007  # pre-existing console mode bits
+        kernel32 = mock.Mock()
+        kernel32.GetConsoleMode.return_value = mode
+        ctypes_fake = mock.MagicMock()
+        ctypes_fake.windll.kernel32 = kernel32
+        with mock.patch("sys.platform", "win32"), \
+             mock.patch.dict(sys.modules, {"ctypes": ctypes_fake}):
+            restore = q._enable_windows_vt()
+        self.assertIsNotNone(restore)
+        kernel32.SetConsoleMode.assert_called_once_with(-11, mode | 0x0004)
+        restore()
+        kernel32.SetConsoleMode.assert_called_with(-11, mode)
+
+
+class ChooseFromListDispatchTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_numbered_passed_to_posix_backend(self):
+        fake_stdin = mock.Mock()
+        fake_stdin.isatty.return_value = True
+        with mock.patch("sys.stdin", fake_stdin), \
+             mock.patch.object(self.q, "_arrow_keys_available", return_value=True), \
+             mock.patch.object(self.q, "_arrow_selection") as sel:
+            sel.return_value = 0
+            idx = self.q.choose_from_list(
+                "Pick:", ["A", "B"], initial=0, numbered=False
+            )
+        self.assertEqual(idx, 0)
+        sel.assert_called_once_with("Pick:", ["A", "B"], 0, False)
+
+    def test_numbered_passed_to_windows_backend(self):
+        fake_stdin = mock.Mock()
+        fake_stdin.isatty.return_value = True
+        with mock.patch("sys.stdin", fake_stdin), \
+             mock.patch("sys.platform", "win32"), \
+             mock.patch.object(self.q, "_arrow_selection_windows") as win:
+            win.return_value = 0
+            idx = self.q.choose_from_list(
+                "Pick:", ["A", "B"], initial=0, numbered=False
+            )
+        self.assertEqual(idx, 0)
+        win.assert_called_once_with("Pick:", ["A", "B"], 0, False)
+
+
+class SelectLanguagePromptTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        self.cfg = Path(self.tmp) / "qbdbcleaner.json"
+        self.q.config_path = lambda: self.cfg
+
+    def test_prompt_and_unnumbered_options(self):
+        out = io.StringIO()
+        set_input([""])
+        with mock.patch("sys.stdout", out):
+            self.q.select_language()
+        text = out.getvalue()
+        self.assertIn("Choose language (press Enter for English):", text)
+        self.assertIn("en - English (default)", text)
+        for line in text.splitlines():
+            if line.startswith(tuple("123456789")):
+                self.fail("unexpected numeric prefix in language menu: %r" % line)
 if __name__ == "__main__":
     unittest.main()

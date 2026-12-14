@@ -4,6 +4,19 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.5.0.9]
+
+### Fixed
+
+- Windows arrow-key selection now follows the `msvcrt` protocol: arrow keys are reported as a `\x00`/`\xe0` prefix followed by `H` (up) or `P` (down); a lone Escape and Ctrl+C cancel immediately; unknown keys are ignored instead of being treated as Escape; keyboard read errors are no longer converted into cancellation.
+- Interactive Windows rendering now enables `ENABLE_VIRTUAL_TERMINAL_PROCESSING` via the Win32 API and restores the original console mode; if VT mode cannot be enabled, the text menu is used.
+- Terminal setup failures (`termios.tcgetattr()` / `tty.setraw()`) now fall back to the text menu, and the original terminal mode is restored via `finally` on every exit from the interactive loop.
+
+### Changed
+
+- The `numbered` parameter is now passed to the interactive backends; the language menu is displayed without numbers (`en - English (default)` first) in interactive and text modes, while backup menus remain numbered.
+- qBittorrent is now checked per platform (psutil, `/proc`, `tasklist`, `pgrep`); if the check cannot be completed, the program reports that the qBittorrent state could not be determined and exits without searching or cleaning the database.
+
 ## [0.5.0.8]
 
 ### Changed
