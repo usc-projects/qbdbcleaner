@@ -388,68 +388,89 @@ class PosixBackendTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
 
+    def fake_posix_modules(self):
+        # termios and tty do not exist on Windows. Inject module doubles so
+        # POSIX backend behavior can still be unit-tested on every runner.
+        termios = mock.Mock()
+        termios.TCSADRAIN = 1
+        tty = mock.Mock()
+        return termios, tty
+
     def test_tcgetattr_error_raises_terminal_setup(self):
-        with mock.patch("sys.stdin", FakeStdin([])), \
-             mock.patch("termios.tcgetattr", side_effect=OSError):
-            with self.assertRaises(self.q.TerminalSetupError):
-                self.q._arrow_selection("Pick:", ["A"], 0)
+        termios, tty = self.fake_posix_modules()
+        termios.tcgetattr.side_effect = OSError
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin([])):
+                with self.assertRaises(self.q.TerminalSetupError):
+                    self.q._arrow_selection("Pick:", ["A"], 0)
 
     def test_setraw_error_raises_terminal_setup_and_restores(self):
         old = object()
-        with mock.patch("sys.stdin", FakeStdin([])), \
-             mock.patch("termios.tcgetattr", return_value=old), \
-             mock.patch("tty.setraw", side_effect=OSError), \
-             mock.patch("termios.tcsetattr") as tcsetattr:
-            with self.assertRaises(self.q.TerminalSetupError):
-                self.q._arrow_selection("Pick:", ["A"], 0)
-            tcsetattr.assert_called_once()
-            self.assertIs(tcsetattr.call_args[0][2], old)
+        termios, tty = self.fake_posix_modules()
+        termios.tcgetattr.return_value = old
+        tty.setraw.side_effect = OSError
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin([])):
+                with self.assertRaises(self.q.TerminalSetupError):
+                    self.q._arrow_selection("Pick:", ["A"], 0)
+        termios.tcsetattr.assert_called_once()
+        self.assertIs(termios.tcsetattr.call_args[0][2], old)
 
     def test_cancel_restores_terminal(self):
         old = object()
-        with mock.patch("sys.stdin", FakeStdin(["\x03"])), \
-             mock.patch("termios.tcgetattr", return_value=old), \
-             mock.patch("tty.setraw"), \
-             mock.patch("termios.tcsetattr") as tcsetattr, \
-             mock.patch("sys.stdout", io.StringIO()):
-            with self.assertRaises(self.q.SelectionCancelled):
-                self.q._arrow_selection("Pick:", ["A", "B"], 0)
-            tcsetattr.assert_called_once()
-            self.assertIs(tcsetattr.call_args[0][2], old)
+        termios, tty = self.fake_posix_modules()
+        termios.tcgetattr.return_value = old
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin(["\\x03"])):
+                with mock.patch("sys.stdout", io.StringIO()):
+                    with self.assertRaises(self.q.SelectionCancelled):
+                        self.q._arrow_selection("Pick:", ["A", "B"], 0)
+        termios.tcsetattr.assert_called_once()
+        self.assertIs(termios.tcsetattr.call_args[0][2], old)
 
     def test_numbered_true_in_posix_backend(self):
         out = io.StringIO()
-        with mock.patch("sys.stdin", FakeStdin(["\r"])), \
-             mock.patch("termios.tcgetattr", return_value=object()), \
-             mock.patch("tty.setraw"), \
-             mock.patch("termios.tcsetattr"), \
-             mock.patch("sys.stdout", out):
-            idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, True)
+        termios, tty = self.fake_posix_modules()
+        termios.tcgetattr.return_value = object()
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin(["\\r"])):
+                with mock.patch("sys.stdout", out):
+                    idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, True)
         self.assertEqual(idx, 0)
         self.assertIn("1. A", out.getvalue())
+        tty.setraw.assert_called_once()
+        termios.tcsetattr.assert_called_once()
 
     def test_numbered_false_in_posix_backend(self):
         out = io.StringIO()
-        with mock.patch("sys.stdin", FakeStdin(["\r"])), \
-             mock.patch("termios.tcgetattr", return_value=object()), \
-             mock.patch("tty.setraw"), \
-             mock.patch("termios.tcsetattr"), \
-             mock.patch("sys.stdout", out):
-            idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, False)
+        termios, tty = self.fake_posix_modules()
+        termios.tcgetattr.return_value = object()
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin(["\\r"])):
+                with mock.patch("sys.stdout", out):
+                    idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, False)
         self.assertEqual(idx, 0)
         self.assertNotIn("1. A", out.getvalue())
+        self.assertIn("A", out.getvalue())
 
     def test_terminal_setup_error_falls_back_to_text_input(self):
-        def bad_tcgetattr(fd):
-            raise OSError("no tty")
-
+        termios, tty = self.fake_posix_modules()
+        termios.tcgetattr.side_effect = OSError("no tty")
         fake_stdin = mock.Mock()
         fake_stdin.isatty.return_value = True
+        fake_stdin.fileno.return_value = 0
         set_input(["1"])
-        with mock.patch("sys.stdin", fake_stdin), \
-             mock.patch("termios.tcgetattr", side_effect=bad_tcgetattr):
-            idx = self.q.choose_from_list("Pick:", ["A", "B"], initial=0)
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", fake_stdin):
+                with mock.patch("sys.platform", "linux"):
+                    with mock.patch.object(
+                        self.q, "_arrow_keys_available", return_value=True
+                    ):
+                        idx = self.q.choose_from_list(
+                            "Pick:", ["A", "B"], initial=0
+                        )
         self.assertEqual(idx, 0)
+        termios.tcgetattr.assert_called_once_with(0)
 
 
 class InputSelectionNumberedTest(unittest.TestCase):
@@ -766,6 +787,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
         fake_stdin = mock.Mock()
         fake_stdin.isatty.return_value = True
         with mock.patch("sys.stdin", fake_stdin), \
+             mock.patch("sys.platform", "linux"), \
              mock.patch.object(self.q, "_arrow_keys_available", return_value=True), \
              mock.patch.object(self.q, "_arrow_selection") as sel:
             sel.return_value = 0
