@@ -421,7 +421,7 @@ class PosixBackendTest(unittest.TestCase):
         termios, tty = self.fake_posix_modules()
         termios.tcgetattr.return_value = old
         with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
-            with mock.patch("sys.stdin", FakeStdin(["\\x03"])):
+            with mock.patch("sys.stdin", FakeStdin(["\x03"])):
                 with mock.patch("sys.stdout", io.StringIO()):
                     with self.assertRaises(self.q.SelectionCancelled):
                         self.q._arrow_selection("Pick:", ["A", "B"], 0)
@@ -433,7 +433,7 @@ class PosixBackendTest(unittest.TestCase):
         termios, tty = self.fake_posix_modules()
         termios.tcgetattr.return_value = object()
         with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
-            with mock.patch("sys.stdin", FakeStdin(["\\r"])):
+            with mock.patch("sys.stdin", FakeStdin(["\r"])):
                 with mock.patch("sys.stdout", out):
                     idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, True)
         self.assertEqual(idx, 0)
@@ -446,7 +446,7 @@ class PosixBackendTest(unittest.TestCase):
         termios, tty = self.fake_posix_modules()
         termios.tcgetattr.return_value = object()
         with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
-            with mock.patch("sys.stdin", FakeStdin(["\\r"])):
+            with mock.patch("sys.stdin", FakeStdin(["\r"])):
                 with mock.patch("sys.stdout", out):
                     idx = self.q._arrow_selection("Pick:", ["A", "B"], 0, False)
         self.assertEqual(idx, 0)
