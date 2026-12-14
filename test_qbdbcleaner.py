@@ -720,6 +720,18 @@ class WindowsVtEnableTest(unittest.TestCase):
         self.assertEqual(calls["get_console"], [])
         self.assertEqual(calls["set_console"], [])
 
+    def test_invalid_handle_value_returns_none(self):
+        import ctypes
+
+        invalid_handle = ctypes.c_void_p(-1).value
+        kernel32, calls = self._make_kernel32(handle=invalid_handle)
+        restore = self._enable(kernel32)
+
+        self.assertIsNone(restore)
+        kernel32.GetStdHandle.assert_called_once_with(0xFFFFFFF5)
+        self.assertEqual(calls["get_console"], [])
+        self.assertEqual(calls["set_console"], [])
+
     def test_getconsolemode_error_returns_none(self):
         kernel32, calls = self._make_kernel32(get_mode_result=0)
         restore = self._enable(kernel32)
