@@ -8,9 +8,9 @@ Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
 ### Fixed
 
-- Language selection now shows only native language names; language codes (including \`zh\` and \`zt\`) remain accepted as text-input aliases. Existing \`zh-CN\` / \`zh-TW\` settings are migrated automatically.
+- Language selection now shows only native language names; language codes (including `zh` and `zt`) remain accepted as text-input aliases. Existing `zh-CN` / `zh-TW` settings are migrated automatically.
 - Interactive menus redraw at one saved cursor position instead of clearing the screen and moving downward. Each row is clipped to the terminal width (maximum 100 columns) and padded to erase remnants from the previous frame.
-- Windows qBittorrent detection reads \`tasklist\` output as bytes, avoiding UnicodeDecodeError on non-UTF-8 Windows code pages; unavailable output fails closed instead of raising an AttributeError.
+- Windows qBittorrent detection reads `tasklist` output as bytes, avoiding UnicodeDecodeError on non-UTF-8 Windows code pages; unavailable output fails closed instead of raising an AttributeError.
 
 ## [0.5.0.10]
 
