@@ -542,21 +542,21 @@ def _arrow_selection_windows(title: str, options: list[str], initial: int) -> in
         if ch in ("\r", "\n"):
             return index
         if ch == "\x1b":
+            # Lone Esc cancels immediately; do not wait for more input.
+            raise SelectionCancelled()
+        if ch == "\x03":
+            raise SelectionCancelled()
+        if ch in ("\x00", "\xe0"):
+            # Special key: the next getwch() returns the key code.
             try:
-                c1 = msvcrt.getwch()
-                c2 = msvcrt.getwch()
+                code = msvcrt.getwch()
             except Exception:
                 raise SelectionCancelled()
-            if c1 == "[" and c2 in "ABCD":
-                if c2 == "A":
-                    index = (index - 1) % len(options)
-                elif c2 == "B":
-                    index = (index + 1) % len(options)
-            else:
-                raise SelectionCancelled()
+            if ch in ("\x00", "\xe0") and code == "H":
+                index = (index - 1) % len(options)
+            elif ch in ("\x00", "\xe0") and code == "P":
+                index = (index + 1) % len(options)
             redraw()
-        elif ch == "\x03":
-            raise SelectionCancelled()
 
 
 def _input_selection(
