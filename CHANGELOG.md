@@ -4,6 +4,12 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.5.0.10]
+
+### Fixed
+
+- Windows VT-mode enabling now uses the correct Win32 API signatures: `GetStdHandle(STD_OUTPUT_HANDLE)`, `GetConsoleMode(handle, byref(mode))` (BOOL result, mode written through a `DWORD` pointer) and `SetConsoleMode(handle, mode)`; the mode is updated with `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING`, and the original console mode is restored on exit (a restore failure is now reported instead of ignored).
+
 ## [0.5.0.9]
 
 ### Fixed

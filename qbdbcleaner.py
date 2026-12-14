@@ -586,23 +586,44 @@ def _enable_windows_vt():
     if sys.platform != "win32":
         return None
     import ctypes
+    from ctypes import wintypes
 
-    kernel32 = ctypes.windll.kernel32
-    std_output_handle = -11  # STD_OUTPUT_HANDLE
-    enable_vt = 0x0004  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
-    try:
-        mode = kernel32.GetConsoleMode(std_output_handle)
-        if not mode:
-            return None
-        kernel32.SetConsoleMode(std_output_handle, mode | enable_vt)
-    except Exception:
+    STD_OUTPUT_HANDLE = 0xFFFFFFF5  # DWORD: STD_OUTPUT_HANDLE (-11)
+    ENABLE_PROCESSED_OUTPUT = 0x0001
+    ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetStdHandle.argtypes = [wintypes.DWORD]
+    kernel32.GetStdHandle.restype = ctypes.c_void_p
+    kernel32.GetConsoleMode.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.GetConsoleMode.restype = wintypes.BOOL
+    kernel32.SetConsoleMode.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    kernel32.SetConsoleMode.restype = wintypes.BOOL
+
+    handle = kernel32.GetStdHandle(STD_OUTPUT_HANDLE)
+    if not handle or handle == ctypes.c_void_p(-1).value:
+        return None
+    mode = wintypes.DWORD()
+    if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+        return None
+    original_mode = mode.value
+    new_mode = (
+        original_mode
+        | ENABLE_PROCESSED_OUTPUT
+        | ENABLE_VIRTUAL_TERMINAL_PROCESSING
+    )
+    if not kernel32.SetConsoleMode(handle, new_mode):
         return None
 
     def restore() -> None:
-        try:
-            kernel32.SetConsoleMode(std_output_handle, mode)
-        except Exception:
-            pass
+        ok = kernel32.SetConsoleMode(handle, original_mode)
+        if not ok:
+            raise RuntimeError(
+                "Unable to restore the original console mode."
+            )
 
     return restore
 

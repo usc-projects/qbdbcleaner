@@ -222,8 +222,6 @@ class LanguageOptionsTest(unittest.TestCase):
         self.assertEqual(idx, 7)
 
 
-
-
 class FakeStdin:
     def __init__(self, data=()):
         self._data = list(data)
@@ -633,20 +631,119 @@ class WindowsVtEnableTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
 
-    def test_enable_windows_vt_sets_and_restores_mode(self):
-        q = self.q
-        mode = 0x0007  # pre-existing console mode bits
+    def _make_kernel32(self, handle=1234, original_mode=0x0007,
+                       get_mode_result=1, set_mode_result=1):
+        import ctypes
+        from ctypes import wintypes
+
         kernel32 = mock.Mock()
-        kernel32.GetConsoleMode.return_value = mode
-        ctypes_fake = mock.MagicMock()
-        ctypes_fake.windll.kernel32 = kernel32
+        kernel32.GetStdHandle.argtypes = [wintypes.DWORD]
+        kernel32.GetStdHandle.restype = ctypes.c_void_p
+        kernel32.GetStdHandle.return_value = handle
+
+        calls = {"get_console": [], "set_console": []}
+
+        def fake_get_console_mode(h, mode_ptr):
+            calls["get_console"].append((h, mode_ptr))
+            ptr = ctypes.cast(mode_ptr, ctypes.POINTER(wintypes.DWORD))
+            ptr.contents.value = original_mode
+            return get_mode_result
+
+        kernel32.GetConsoleMode.side_effect = fake_get_console_mode
+        kernel32.GetConsoleMode.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel32.GetConsoleMode.restype = wintypes.BOOL
+
+        def fake_set_console_mode(h, mode):
+            calls["set_console"].append((h, mode))
+            return set_mode_result
+
+        kernel32.SetConsoleMode.side_effect = fake_set_console_mode
+        kernel32.SetConsoleMode.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        kernel32.SetConsoleMode.restype = wintypes.BOOL
+
+        return kernel32, calls
+
+    def _enable(self, kernel32):
+        import ctypes
         with mock.patch("sys.platform", "win32"), \
-             mock.patch.dict(sys.modules, {"ctypes": ctypes_fake}):
-            restore = q._enable_windows_vt()
+             mock.patch.object(ctypes, "WinDLL", return_value=kernel32, create=True):
+            return self.q._enable_windows_vt()
+
+    def test_enable_windows_vt_sets_and_restores_mode(self):
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32, calls = self._make_kernel32()
+        restore = self._enable(kernel32)
         self.assertIsNotNone(restore)
-        kernel32.SetConsoleMode.assert_called_once_with(-11, mode | 0x0004)
+
+        # API signatures are declared on the kernel32 functions.
+        self.assertEqual(kernel32.GetStdHandle.argtypes, [wintypes.DWORD])
+        self.assertIs(kernel32.GetStdHandle.restype, ctypes.c_void_p)
+        self.assertEqual(
+            kernel32.GetConsoleMode.argtypes,
+            [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)],
+        )
+        self.assertIs(kernel32.GetConsoleMode.restype, wintypes.BOOL)
+        self.assertEqual(
+            kernel32.SetConsoleMode.argtypes,
+            [ctypes.c_void_p, wintypes.DWORD],
+        )
+        self.assertIs(kernel32.SetConsoleMode.restype, wintypes.BOOL)
+
+        # GetStdHandle is called with STD_OUTPUT_HANDLE (0xFFFFFFF5).
+        kernel32.GetStdHandle.assert_called_once_with(0xFFFFFFF5)
+        # GetConsoleMode is called with the stdout handle and a DWORD pointer.
+        self.assertEqual(len(calls["get_console"]), 1)
+        h, mode_ptr = calls["get_console"][0]
+        self.assertEqual(h, 1234)
+        ptr = ctypes.cast(mode_ptr, ctypes.POINTER(wintypes.DWORD))
+        # The original mode was written through the pointer.
+        self.assertEqual(ptr.contents.value, 0x0007)
+        # SetConsoleMode is called with the original mode plus
+        # ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING.
+        self.assertEqual(
+            calls["set_console"],
+            [(1234, 0x0007 | 0x0001 | 0x0004)],
+        )
         restore()
-        kernel32.SetConsoleMode.assert_called_with(-11, mode)
+        # The restore callable puts back exactly the original mode.
+        self.assertEqual(calls["set_console"][-1], (1234, 0x0007))
+
+    def test_getstdhandle_error_returns_none(self):
+        kernel32, calls = self._make_kernel32(handle=None)
+        restore = self._enable(kernel32)
+        self.assertIsNone(restore)
+        self.assertEqual(calls["get_console"], [])
+        self.assertEqual(calls["set_console"], [])
+
+    def test_getconsolemode_error_returns_none(self):
+        kernel32, calls = self._make_kernel32(get_mode_result=0)
+        restore = self._enable(kernel32)
+        self.assertIsNone(restore)
+        self.assertEqual(calls["set_console"], [])
+
+    def test_setconsolemode_error_returns_none(self):
+        kernel32, calls = self._make_kernel32(set_mode_result=0)
+        restore = self._enable(kernel32)
+        self.assertIsNone(restore)
+        # The enabling SetConsoleMode was attempted with the new mode,
+        # but its BOOL result was 0, so no restore callable is returned.
+        self.assertEqual(
+            calls["set_console"],
+            [(1234, 0x0007 | 0x0001 | 0x0004)],
+        )
+
+    def test_restore_failure_raises(self):
+        kernel32, _ = self._make_kernel32()
+        restore = self._enable(kernel32)
+        self.assertIsNotNone(restore)
+        kernel32.SetConsoleMode.side_effect = lambda h, mode: 0
+        with self.assertRaises(RuntimeError):
+            restore()
 
 
 class ChooseFromListDispatchTest(unittest.TestCase):
