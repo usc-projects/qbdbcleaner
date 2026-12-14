@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import sqlite3
 import sys
 from contextlib import closing
@@ -448,20 +447,29 @@ class SelectionCancelled(Exception):
 
 
 def _menu_lines(
-    title: str, options: list[str], current: int | None = None
+    title: str,
+    options: list[str],
+    current: int | None = None,
+    numbered: bool = True,
 ) -> list[str]:
     lines = [title]
     for i, opt in enumerate(options, start=1):
         marker = ">" if current is not None and i - 1 == current else " "
-        lines.append(f"{marker} {i}. {opt}")
+        if numbered:
+            lines.append(f"{marker} {i}. {opt}")
+        else:
+            lines.append(f"{marker} {opt}")
     lines.append("Use arrow keys to move, Enter to confirm, Esc to cancel.")
     return lines
 
 
 def _print_menu(
-    title: str, options: list[str], current: int | None = None
+    title: str,
+    options: list[str],
+    current: int | None = None,
+    numbered: bool = True,
 ) -> None:
-    for line in _menu_lines(title, options, current):
+    for line in _menu_lines(title, options, current, numbered):
         print(line)
 
 
@@ -475,6 +483,7 @@ def _arrow_keys_available() -> bool:
 
 
 def _arrow_selection(title: str, options: list[str], initial: int) -> int:
+    import select
     import termios
     import tty
 
@@ -494,6 +503,9 @@ def _arrow_selection(title: str, options: list[str], initial: int) -> int:
         while True:
             ch = sys.stdin.read(1)
             if ch == "\x1b":
+                r, _, _ = select.select([sys.stdin], [], [], 0.1)
+                if not r:
+                    raise SelectionCancelled()
                 seq = sys.stdin.read(1) + sys.stdin.read(1)
                 if seq == "[A":
                     index = (index - 1) % len(options)
@@ -510,18 +522,62 @@ def _arrow_selection(title: str, options: list[str], initial: int) -> int:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
+def _arrow_selection_windows(title: str, options: list[str], initial: int) -> int:
+    import msvcrt
+
+    index = initial
+
+    def redraw() -> None:
+        sys.stdout.write("\x1b[2J")
+        for line in _menu_lines(title, options, current=index):
+            sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+
+    redraw()
+    while True:
+        try:
+            ch = msvcrt.getwch()
+        except Exception:
+            raise SelectionCancelled()
+        if ch in ("\r", "\n"):
+            return index
+        if ch == "\x1b":
+            try:
+                c1 = msvcrt.getwch()
+                c2 = msvcrt.getwch()
+            except Exception:
+                raise SelectionCancelled()
+            if c1 == "[" and c2 in "ABCD":
+                if c2 == "A":
+                    index = (index - 1) % len(options)
+                elif c2 == "B":
+                    index = (index + 1) % len(options)
+            else:
+                raise SelectionCancelled()
+            redraw()
+        elif ch == "\x03":
+            raise SelectionCancelled()
+
+
 def _input_selection(
     title: str,
     options: list[str],
     initial: int,
     on_eof: str,
     aliases: list[list[str]] | None = None,
+    numbered: bool = True,
 ) -> int:
     def show_menu() -> None:
         print(title)
         for i, opt in enumerate(options, start=1):
-            print(f"{i}. {opt}")
-        print("Enter the number of the desired option, or the option text.")
+            if numbered:
+                print(f"{i}. {opt}")
+            else:
+                print(opt)
+        if numbered:
+            print("Enter the number of the desired option, or the option text.")
+        else:
+            print("Enter the option text.")
 
     show_menu()
     while True:
@@ -557,28 +613,40 @@ def choose_from_list(
     initial: int = 0,
     on_eof: str = "default",
     aliases: list[list[str]] | None = None,
+    numbered: bool = True,
 ) -> int:
     """Unified menu selection.
 
-    Interactive (TTY + termios/tty): arrow keys, Enter to confirm,
-    Esc/Ctrl+C cancels (raises SelectionCancelled). Otherwise falls back
-    to a numbered text menu; on_eof controls EOF/empty behavior
-    ("default" -> return initial, "cancel" -> raise SelectionCancelled).
+    Interactive (TTY + termios/tty on POSIX, msvcrt on Windows):
+    arrow keys, Enter to confirm, Esc/Ctrl+C cancels.
+    Otherwise falls back to a numbered text menu; on_eof controls
+    EOF/empty behavior ("default" -> return initial, "cancel" -> raise).
     """
-    if sys.stdin.isatty() and _arrow_keys_available():
+    if sys.stdin.isatty():
         try:
-            return _arrow_selection(title, options, initial)
+            if sys.platform == "win32":
+                return _arrow_selection_windows(title, options, initial)
+            if _arrow_keys_available():
+                return _arrow_selection(title, options, initial)
         except KeyboardInterrupt:
             raise SelectionCancelled()
-    return _input_selection(title, options, initial, on_eof, aliases)
+    return _input_selection(title, options, initial, on_eof, aliases, numbered)
 
 
 # --- backup ---
 
 
 def create_backup(db_path: Path) -> Path:
-    backup = db_path.with_name(db_path.stem + ".backup")
-    shutil.copy2(db_path, backup)
+    # Unique name so we never overwrite an existing backup.
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    backup = db_path.with_name(
+        f"{db_path.stem}.backup_{stamp}{db_path.suffix}"
+    )
+    # Use SQLite's backup API so the copy includes committed WAL data.
+    with closing(sqlite3.connect(str(db_path), timeout=30)) as source:
+        source.execute("PRAGMA busy_timeout = 30000")
+        with closing(sqlite3.connect(str(backup))) as dest:
+            source.backup(dest)
     return backup
 
 
@@ -588,7 +656,8 @@ def confirm_remove_backup(backup: Path) -> str:
     labels = LANGUAGE_BACKUP_OPTIONS.get(
         lang, LANGUAGE_BACKUP_OPTIONS[TRANSLATION_FALLBACK]
     )
-    options = [f"{i}. {label}" for i, label in enumerate(labels, start=1)]
+    options = list(labels)
+    numbered = not (sys.stdin.isatty() and _arrow_keys_available())
     try:
         index = choose_from_list(
             translate("delete_backup_prompt"),
@@ -596,6 +665,7 @@ def confirm_remove_backup(backup: Path) -> str:
             initial=2,
             on_eof="cancel",
             aliases=[[label] for label in labels],
+            numbered=numbered,
         )
     except SelectionCancelled:
         return "cancel"
@@ -608,12 +678,30 @@ def remove_backup(backup: Path) -> None:
 
         send2trash.send2trash(str(backup))
     except ImportError:
-        backup.unlink(missing_ok=True)
+        try:
+            backup.unlink(missing_ok=True)
+        except OSError:
+            pass
+    except Exception:
+        try:
+            backup.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 # Selected language for the current run (avoids rereading the config on
 # every message).
 _ACTIVE_LANGUAGE = TRANSLATION_FALLBACK
+
+
+def language_options() -> list[str]:
+    options = []
+    for i, (code, name) in enumerate(LANGUAGE_CHOICES):
+        if i == 0:
+            options.append(f"{code} - {name} (default)")
+        else:
+            options.append(f"{code} - {name}")
+    return options
 
 
 def select_language() -> str:
@@ -624,10 +712,10 @@ def select_language() -> str:
         _ACTIVE_LANGUAGE = lang
         return lang
 
-    options = [
-        f"{i}. {name}" for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1)
-    ]
+    options = language_options()
     aliases = [[code, name] for code, name in LANGUAGE_CHOICES]
+    # Accept "zh" as an alias for zh-CN.
+    aliases[7] = ["zh-CN", "中文 (简体)", "zh"]
     try:
         index = choose_from_list(
             "Choose language:",
@@ -635,6 +723,7 @@ def select_language() -> str:
             initial=0,
             on_eof="default",
             aliases=aliases,
+            numbered=False,
         )
     except SelectionCancelled:
         index = 0

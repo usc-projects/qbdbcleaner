@@ -198,5 +198,26 @@ class DatabaseCleanTest(unittest.TestCase):
         self.assertGreater(stats[0], 0)
 
 
+class LanguageOptionsTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_first_option_has_default_marker_and_no_numbers(self):
+        opts = self.q.language_options()
+        self.assertEqual(opts[0], "en - English (default)")
+        for o in opts:
+            self.assertNotRegex(o, r"^\d+\.")
+
+    def test_zh_alias_accepted(self):
+        set_input(["zh"])
+        options = self.q.language_options()
+        aliases = [[code, name] for code, name in self.q.LANGUAGE_CHOICES]
+        aliases[7] = ["zh-CN", "中文 (简体)", "zh"]
+        idx = self.q.choose_from_list(
+            "Choose language:", options, initial=0, aliases=aliases, numbered=False
+        )
+        self.assertEqual(idx, 7)
+
+
 if __name__ == "__main__":
     unittest.main()

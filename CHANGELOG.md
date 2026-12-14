@@ -4,6 +4,14 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.5.0.8]
+
+### Changed
+
+- Language selection menu no longer uses numeric prefixes; options are shown as codes with names (first item `en - English (default)`).
+- Added a Windows backend for arrow-key menu selection using `msvcrt`; POSIX Esc handling now cancels immediately instead of waiting for extra bytes.
+- `create_backup()` now uses the SQLite Backup API with a unique file name, so WAL-committed data is included and existing backups are never overwritten.
+
 ## [0.4.0.7]
 
 ### Changed
