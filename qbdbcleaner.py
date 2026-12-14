@@ -47,6 +47,8 @@ TRANSLATIONS = {
         "database_not_found": "Database not found.",
         "qbittorrent_running":
             "qBittorrent is running. Close it and try again.",
+        "qbittorrent_check_failed":
+            "Unable to determine whether qBittorrent is running.",
         "backup_created": "Backup created: {path}",
         "clean_complete": "Clean complete.",
         "clean_failed": "Cleaning failed; the backup was kept.",
@@ -312,7 +314,7 @@ def find_database() -> Path | None:
 
 
 def qbittorrent_is_running() -> bool:
-    # Prefer psutil; fall back to scanning /proc (Linux).
+    # Prefer psutil; fall back to platform-specific process checks.
     try:
         import psutil
 
@@ -325,19 +327,43 @@ def qbittorrent_is_running() -> bool:
                 return True
     except ImportError:
         pass
-    import os
 
-    for pid in os.listdir("/proc"):
-        if not pid.isdigit():
-            continue
-        try:
-            with open(f"/proc/{pid}/cmdline", "rb") as handle:
-                cmd = handle.read().decode(errors="ignore")
-        except OSError:
-            continue
-        if "qbittorrent" in cmd.lower():
-            return True
-    return False
+    if sys.platform == "linux":
+        import os
+
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as handle:
+                    cmd = handle.read().decode(errors="ignore")
+            except OSError:
+                continue
+            if "qbittorrent" in cmd.lower():
+                return True
+        return False
+
+    # Windows / macOS: ask the OS.
+    import subprocess
+
+    try:
+        if sys.platform == "win32":
+            proc = subprocess.run(
+                ["tasklist"], capture_output=True, text=True, timeout=5
+            )
+            return "qbittorrent" in proc.stdout.lower()
+        else:
+            proc = subprocess.run(
+                ["pgrep", "-l", "qbittorrent"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            return proc.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError(
+            "Unable to determine whether qBittorrent is running."
+        )
 
 
 def human_size(value: int) -> str:
@@ -446,6 +472,10 @@ class SelectionCancelled(Exception):
     """Raised when a menu selection is cancelled (Esc/Ctrl+C/EOF in cancel mode)."""
 
 
+class TerminalSetupError(Exception):
+    """Raised when the terminal cannot be switched to raw mode."""
+
+
 def _menu_lines(
     title: str,
     options: list[str],
@@ -488,7 +518,10 @@ def _arrow_selection(title: str, options: list[str], initial: int) -> int:
     import tty
 
     fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
+    try:
+        old = termios.tcgetattr(fd)
+    except Exception:
+        raise TerminalSetupError()
     index = initial
 
     def redraw() -> None:
@@ -499,6 +532,10 @@ def _arrow_selection(title: str, options: list[str], initial: int) -> int:
 
     try:
         tty.setraw(fd)
+    except Exception:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        raise TerminalSetupError()
+    try:
         redraw()
         while True:
             ch = sys.stdin.read(1)
@@ -542,21 +579,21 @@ def _arrow_selection_windows(title: str, options: list[str], initial: int) -> in
         if ch in ("\r", "\n"):
             return index
         if ch == "\x1b":
-            # Lone Esc cancels immediately; do not wait for more input.
-            raise SelectionCancelled()
-        if ch == "\x03":
-            raise SelectionCancelled()
-        if ch in ("\x00", "\xe0"):
-            # Special key: the next getwch() returns the key code.
             try:
-                code = msvcrt.getwch()
+                c1 = msvcrt.getwch()
+                c2 = msvcrt.getwch()
             except Exception:
                 raise SelectionCancelled()
-            if ch in ("\x00", "\xe0") and code == "H":
-                index = (index - 1) % len(options)
-            elif ch in ("\x00", "\xe0") and code == "P":
-                index = (index + 1) % len(options)
+            if c1 == "[" and c2 in "ABCD":
+                if c2 == "A":
+                    index = (index - 1) % len(options)
+                elif c2 == "B":
+                    index = (index + 1) % len(options)
+            else:
+                raise SelectionCancelled()
             redraw()
+        elif ch == "\x03":
+            raise SelectionCancelled()
 
 
 def _input_selection(
@@ -630,6 +667,8 @@ def choose_from_list(
                 return _arrow_selection(title, options, initial)
         except KeyboardInterrupt:
             raise SelectionCancelled()
+        except TerminalSetupError:
+            pass
     return _input_selection(title, options, initial, on_eof, aliases, numbered)
 
 
@@ -718,7 +757,7 @@ def select_language() -> str:
     aliases[7] = ["zh-CN", "中文 (简体)", "zh"]
     try:
         index = choose_from_list(
-            "Choose language:",
+            "Choose language (press Enter for English):",
             options,
             initial=0,
             on_eof="default",
