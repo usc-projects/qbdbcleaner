@@ -397,7 +397,7 @@ class WindowsBackendTest(unittest.TestCase):
         _, _, out = self.run_windows(fake, options=["A", "B"])
         self.assertEqual(out.count("\x1b[s"), 1)
         self.assertEqual(out.count("\x1b[u"), 2)
-        self.assertEqual(out.count("\x1b[2K"), 8)
+        self.assertNotIn("\x1b[2K", out)
         self.assertNotIn("\x1b[2J", out)
 
     def test_numbered_true_shows_numbers(self):

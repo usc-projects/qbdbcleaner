@@ -589,12 +589,11 @@ def _redraw_menu(
     numbered: bool,
     width: int,
 ) -> None:
-    """Redraw every menu row at the saved origin, padding rows to width."""
-    sys.stdout.write("\x1b[u")
+    """Redraw the padded menu frame at its saved origin in one write."""
+    frame = ["\x1b[u"]
     for line in _menu_lines(title, options, current=current, numbered=numbered):
-        sys.stdout.write("\r\x1b[2K")
-        sys.stdout.write(_fit_menu_line(line, width))
-        sys.stdout.write("\r\n")
+        frame.extend(("\r", _fit_menu_line(line, width), "\r\n"))
+    sys.stdout.write("".join(frame))
     sys.stdout.flush()
 
 
