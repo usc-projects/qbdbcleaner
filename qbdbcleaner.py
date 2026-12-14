@@ -5,8 +5,10 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 import sys
+import unicodedata
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +16,7 @@ from pathlib import Path
 
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
+MAX_MENU_WIDTH = 100
 
 # Languages offered on first run (basic languages), English first.
 # Each entry: (language code, native name).
@@ -25,8 +28,8 @@ LANGUAGE_CHOICES = [
     ("es", "Español"),
     ("it", "Italiano"),
     ("pt", "Português"),
-    ("zh-CN", "中文 (简体)"),
-    ("zh-TW", "中文 (繁體)"),
+    ("zh", "中文 (简体)"),
+    ("zt", "中文 (繁體)"),
     ("ja", "日本語"),
     ("ko", "한국어"),
     ("ar", "العربية"),
@@ -122,7 +125,7 @@ TRANSLATIONS = {
         "delete_backup_prompt":
             "Excluir o backup?",
     },
-    "zh-CN": {
+    "zh": {
         "run_only_while_qbittorrent_closed":
             "仅在 qBittorrent 完全关闭时运行本程序。",
         "database_not_found": "未找到数据库。",
@@ -133,7 +136,7 @@ TRANSLATIONS = {
         "delete_backup_prompt":
             "删除备份？(y)es / (n)o / (a)lways / (x)never",
     },
-    "zh-TW": {
+    "zt": {
         "run_only_while_qbittorrent_closed":
             "僅在 qBittorrent 完全關閉時執行本程式。",
         "database_not_found": "未找到資料庫。",
@@ -269,6 +272,9 @@ TRANSLATIONS = {
 
 TRANSLATION_FALLBACK = "en"
 
+# Previous Chinese locale IDs are normalized for existing user configs.
+LEGACY_LANGUAGE_CODES = {"zh-CN": "zh", "zh-TW": "zt"}
+
 # Localized labels for the backup removal prompt (in selection order:
 # delete / delete always / keep / keep always).
 LANGUAGE_BACKUP_OPTIONS = {
@@ -279,8 +285,8 @@ LANGUAGE_BACKUP_OPTIONS = {
     "es": ["Sí", "Sí, siempre", "No", "No, nunca"],
     "it": ["Sì", "Sì, sempre", "No", "No, mai"],
     "pt": ["Sim", "Sim, sempre", "Não", "Não, nunca"],
-    "zh-CN": ["是", "是，总是", "否", "否，从不"],
-    "zh-TW": ["是", "是，永遠", "否", "否，從不"],
+    "zh": ["是", "是，总是", "否", "否，从不"],
+    "zt": ["是", "是，永遠", "否", "否，從不"],
     "ja": ["はい", "はい、常に", "いいえ", "いいえ、決して"],
     "ko": ["예", "예, 항상", "아니요", "아니요, 결코"],
     "ar": ["نعم", "نعم، دائمًا", "لا", "لا، أبدًا"],
@@ -360,14 +366,23 @@ def qbittorrent_is_running() -> bool:
 
     try:
         if sys.platform == "win32":
+            # tasklist uses the active Windows code page. Keep its output as
+            # bytes so a non-UTF-8 locale cannot break process detection.
             proc = subprocess.run(
-                ["tasklist"], capture_output=True, text=True, timeout=5
+                ["tasklist"], capture_output=True, timeout=5
             )
             if proc.returncode != 0:
                 raise RuntimeError(
                     "Unable to determine whether qBittorrent is running."
                 )
-            return "qbittorrent" in proc.stdout.lower()
+            output = proc.stdout
+            if isinstance(output, bytes):
+                return b"qbittorrent" in output.lower()
+            if isinstance(output, str):  # tolerate text-returning wrappers
+                return "qbittorrent" in output.lower()
+            raise RuntimeError(
+                "Unable to determine whether qBittorrent is running."
+            )
         proc = subprocess.run(
             ["pgrep", "-l", "qbittorrent"],
             capture_output=True,
@@ -524,6 +539,65 @@ def _print_menu(
         print(line)
 
 
+def _display_width(value: str) -> int:
+    """Return the approximate terminal-cell width of Unicode text."""
+    width = 0
+    for char in value:
+        category = unicodedata.category(char)
+        if category.startswith(("M", "C")):
+            continue
+        width += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+    return width
+
+
+def _fit_menu_line(line: str, width: int = MAX_MENU_WIDTH) -> str:
+    """Clip a menu line to width cells and pad it to erase old text."""
+    width = max(1, width)
+    if _display_width(line) > width:
+        clipped = []
+        used = 0
+        limit = width - 1
+        for char in line:
+            char_width = _display_width(char)
+            if used + char_width > limit:
+                break
+            clipped.append(char)
+            used += char_width
+        line = "".join(clipped) + "…"
+    return line + (" " * max(0, width - _display_width(line)))
+
+
+def _menu_render_width() -> int:
+    """Use the available terminal width, never exceeding 100 columns."""
+    try:
+        columns = shutil.get_terminal_size((MAX_MENU_WIDTH, 24)).columns
+    except OSError:
+        columns = MAX_MENU_WIDTH
+    return max(1, min(MAX_MENU_WIDTH, columns or MAX_MENU_WIDTH))
+
+
+def _save_menu_origin() -> None:
+    """Save the menu's top-left cursor position for in-place redraws."""
+    sys.stdout.write("\r\x1b[s")
+    sys.stdout.flush()
+
+
+def _redraw_menu(
+    title: str,
+    options: list[str],
+    current: int,
+    numbered: bool,
+    width: int,
+) -> None:
+    """Redraw every menu row at the saved origin, padding rows to width."""
+    sys.stdout.write("\x1b[u")
+    for line in _menu_lines(title, options, current=current, numbered=numbered):
+        sys.stdout.write("\r\x1b[2K")
+        sys.stdout.write(_fit_menu_line(line, width))
+        sys.stdout.write("\r\n")
+    sys.stdout.flush()
+
+
 def _arrow_keys_available() -> bool:
     try:
         import termios  # noqa: F401
@@ -546,18 +620,17 @@ def _arrow_selection(
     except Exception:
         raise TerminalSetupError()
     index = initial
+    width = _menu_render_width()
 
     def redraw() -> None:
-        sys.stdout.write("\x1b[2J")
-        for line in _menu_lines(title, options, current=index, numbered=numbered):
-            sys.stdout.write(line + "\n")
-        sys.stdout.flush()
+        _redraw_menu(title, options, index, numbered, width)
 
     try:
         try:
             tty.setraw(fd)
         except Exception:
             raise TerminalSetupError()
+        _save_menu_origin()
         redraw()
         while True:
             ch = sys.stdin.read(1)
@@ -579,6 +652,7 @@ def _arrow_selection(
                 raise SelectionCancelled()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
 
 
 def _enable_windows_vt():
@@ -635,30 +709,23 @@ def _arrow_selection_windows(
 
     vt_restore = _enable_windows_vt()
     if vt_restore is None:
-        # Interactive rendering is unavailable (VT support missing).
         raise TerminalSetupError()
     index = initial
+    width = _menu_render_width()
 
     def redraw() -> None:
-        sys.stdout.write("\x1b[2J")
-        for line in _menu_lines(title, options, current=index, numbered=numbered):
-            sys.stdout.write(line + "\n")
-        sys.stdout.flush()
+        _redraw_menu(title, options, index, numbered, width)
 
     try:
+        _save_menu_origin()
         redraw()
         while True:
             ch = msvcrt.getwch()
             if ch in ("\r", "\n"):
                 return index
-            if ch == "\x1b":
-                # Lone Esc cancels immediately; no further input is read.
-                raise SelectionCancelled()
-            if ch == "\x03":
+            if ch in ("\x1b", "\x03"):
                 raise SelectionCancelled()
             if ch in ("\x00", "\xe0"):
-                # Prefix of a special key: the next getwch() returns
-                # the key code ("H" for up, "P" for down).
                 code = msvcrt.getwch()
                 if code == "H":
                     index = (index - 1) % len(options)
@@ -666,9 +733,9 @@ def _arrow_selection_windows(
                 elif code == "P":
                     index = (index + 1) % len(options)
                     redraw()
-            # Any other key is ignored.
     finally:
         vt_restore()
+
 
 
 def _input_selection(
@@ -809,12 +876,10 @@ _ACTIVE_LANGUAGE = TRANSLATION_FALLBACK
 
 
 def language_options() -> list[str]:
+    """Return native names only; codes are accepted as text-input aliases."""
     options = []
-    for i, (code, name) in enumerate(LANGUAGE_CHOICES):
-        if i == 0:
-            options.append(f"{code} - {name} (default)")
-        else:
-            options.append(f"{code} - {name}")
+    for i, (_, name) in enumerate(LANGUAGE_CHOICES):
+        options.append(f"{name} (default)" if i == 0 else name)
     return options
 
 
@@ -822,14 +887,22 @@ def select_language() -> str:
     global _ACTIVE_LANGUAGE
     config = load_config()
     lang = config.get("language")
-    if isinstance(lang, str) and lang in TRANSLATIONS:
-        _ACTIVE_LANGUAGE = lang
-        return lang
+    if isinstance(lang, str):
+        canonical_lang = LEGACY_LANGUAGE_CODES.get(lang, lang)
+        if canonical_lang in TRANSLATIONS:
+            _ACTIVE_LANGUAGE = canonical_lang
+            if canonical_lang != lang:
+                config["language"] = canonical_lang
+                save_config(config)
+            return canonical_lang
 
     options = language_options()
     aliases = [[code, name] for code, name in LANGUAGE_CHOICES]
-    # Accept "zh" as an alias for zh-CN.
-    aliases[7] = ["zh-CN", "中文 (简体)", "zh"]
+    for legacy_code, current_code in LEGACY_LANGUAGE_CODES.items():
+        for aliases_for_language in aliases:
+            if current_code in aliases_for_language:
+                aliases_for_language.append(legacy_code)
+                break
     try:
         index = choose_from_list(
             "Choose language (press Enter for English):",

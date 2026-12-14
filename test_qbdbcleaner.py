@@ -52,6 +52,15 @@ class MenuRenderingTest(unittest.TestCase):
         self.assertIn("  2. B", lines[2])
 
 
+    def test_fit_menu_line_pads_to_width(self):
+        self.assertEqual(self.q._fit_menu_line("Pick:", 10), "Pick:" + " " * 5)
+
+    def test_fit_menu_line_clips_wide_text_without_overflow(self):
+        line = self.q._fit_menu_line("中文AB", 5)
+        self.assertEqual(self.q._display_width(line), 5)
+        self.assertTrue(line.startswith("中文…"))
+
+
 class InputSelectionTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
@@ -207,7 +216,7 @@ class LanguageOptionsTest(unittest.TestCase):
 
     def test_first_option_has_default_marker_and_no_numbers(self):
         opts = self.q.language_options()
-        self.assertEqual(opts[0], "en - English (default)")
+        self.assertEqual(opts[0], "English (default)")
         for o in opts:
             self.assertNotRegex(o, r"^\d+\.")
 
@@ -215,11 +224,20 @@ class LanguageOptionsTest(unittest.TestCase):
         set_input(["zh"])
         options = self.q.language_options()
         aliases = [[code, name] for code, name in self.q.LANGUAGE_CHOICES]
-        aliases[7] = ["zh-CN", "中文 (简体)", "zh"]
         idx = self.q.choose_from_list(
             "Choose language:", options, initial=0, aliases=aliases, numbered=False
         )
         self.assertEqual(idx, 7)
+
+
+    def test_zt_alias_accepted(self):
+        set_input(["zt"])
+        options = self.q.language_options()
+        aliases = [[code, name] for code, name in self.q.LANGUAGE_CHOICES]
+        idx = self.q.choose_from_list(
+            "Choose language:", options, initial=0, aliases=aliases, numbered=False
+        )
+        self.assertEqual(idx, 8)
 
 
 class FakeStdin:
@@ -374,6 +392,14 @@ class WindowsBackendTest(unittest.TestCase):
                 self.q._arrow_selection_windows("Pick:", ["A"], 0)
         restore.assert_called_once()
 
+    def test_redraw_uses_saved_origin_and_does_not_clear_screen(self):
+        fake = FakeMsvcrt(["\xe0", "P", "\r"])
+        _, _, out = self.run_windows(fake, options=["A", "B"])
+        self.assertEqual(out.count("\x1b[s"), 1)
+        self.assertEqual(out.count("\x1b[u"), 2)
+        self.assertEqual(out.count("\x1b[2K"), 8)
+        self.assertNotIn("\x1b[2J", out)
+
     def test_numbered_true_shows_numbers(self):
         _, _, out = self.run_windows(FakeMsvcrt(["\r"]), options=["A", "B"])
         self.assertIn("1. A", out)
@@ -507,15 +533,16 @@ class QbittorrentIsRunningTest(unittest.TestCase):
         with self.without_psutil(), mock.patch("sys.platform", "win32"), \
              mock.patch("subprocess.run") as run:
             run.return_value = FakeCompleted(
-                stdout="qbittorrent.exe 1234 Console 1", returncode=0
+                stdout=b"qbittorrent.exe 1234 Console 1", returncode=0
             )
             self.assertTrue(self.q.qbittorrent_is_running())
+            run.assert_called_once_with(["tasklist"], capture_output=True, timeout=5)
 
     def test_windows_not_found(self):
         with self.without_psutil(), mock.patch("sys.platform", "win32"), \
              mock.patch("subprocess.run") as run:
             run.return_value = FakeCompleted(
-                stdout="other.exe 1 Console", returncode=0
+                stdout=b"other.exe 1 Console", returncode=0
             )
             self.assertFalse(self.q.qbittorrent_is_running())
 
@@ -528,7 +555,22 @@ class QbittorrentIsRunningTest(unittest.TestCase):
     def test_windows_nonzero_returncode(self):
         with self.without_psutil(), mock.patch("sys.platform", "win32"), \
              mock.patch("subprocess.run") as run:
-            run.return_value = FakeCompleted(stdout="", returncode=5)
+            run.return_value = FakeCompleted(stdout=b"", returncode=5)
+            with self.assertRaises(RuntimeError):
+                self.q.qbittorrent_is_running()
+
+    def test_windows_non_utf8_output_is_safe(self):
+        with self.without_psutil(), mock.patch("sys.platform", "win32"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(
+                stdout=b"Other process name \xff", returncode=0
+            )
+            self.assertFalse(self.q.qbittorrent_is_running())
+
+    def test_windows_missing_stdout_fails_closed(self):
+        with self.without_psutil(), mock.patch("sys.platform", "win32"), \
+             mock.patch("subprocess.run") as run:
+            run.return_value = FakeCompleted(stdout=None, returncode=0)
             with self.assertRaises(RuntimeError):
                 self.q.qbittorrent_is_running()
 
@@ -826,9 +868,22 @@ class SelectLanguagePromptTest(unittest.TestCase):
             self.q.select_language()
         text = out.getvalue()
         self.assertIn("Choose language (press Enter for English):", text)
-        self.assertIn("en - English (default)", text)
+        self.assertIn("English (default)", text)
+        self.assertNotIn("en -", text)
+        self.assertNotIn("zh -", text)
+        self.assertNotIn("zt -", text)
         for line in text.splitlines():
             if line.startswith(tuple("123456789")):
                 self.fail("unexpected numeric prefix in language menu: %r" % line)
+
+    def test_legacy_chinese_config_codes_are_migrated(self):
+        for old_code, new_code in (("zh-CN", "zh"), ("zh-TW", "zt")):
+            self.cfg.write_text(
+                json.dumps({"language": old_code}), encoding="utf-8"
+            )
+            self.assertEqual(self.q.select_language(), new_code)
+            saved = json.loads(self.cfg.read_text(encoding="utf-8"))
+            self.assertEqual(saved["language"], new_code)
+
 if __name__ == "__main__":
     unittest.main()
