@@ -4,6 +4,21 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.4.0.7]
+
+### Changed
+
+- Menu selection is now unified for the language prompt and the backup
+  removal prompt; the interactive mode shows all options, highlights the
+  current choice, redraws after arrow-key moves, and cancels on Esc/Ctrl+C.
+- The text fallback shows the menu with numbers and an input instruction;
+  invalid input re-displays the menu.
+- Broken or invalid config files are handled safely; unknown language
+  codes trigger a new selection; config write failures no longer crash.
+- Only one backup is created (the one made by `create_backup()`); `clean_database()` no longer creates its own copy.
+- Backup removal policy ("always"/"never") is persisted in the config and applied on later runs without asking again.
+- EOF/Ctrl+C during the backup prompt keeps the backup (no deletion).
+
 ## [0.3.2.6]
 
 ### Changed

@@ -50,8 +50,10 @@ TRANSLATIONS = {
             "qBittorrent is running. Close it and try again.",
         "backup_created": "Backup created: {path}",
         "clean_complete": "Clean complete.",
+        "clean_failed": "Cleaning failed; the backup was kept.",
+        "language_not_saved": "Could not save the language setting.",
         "delete_backup_prompt":
-            "Delete backup? (y)es / (n)o / (a)lways / (x)never",
+            "Delete backup?",
     },
     "ru": {
         "run_only_while_qbittorrent_closed":
@@ -62,7 +64,7 @@ TRANSLATIONS = {
         "backup_created": "Бэкап создан: {path}",
         "clean_complete": "Очистка завершена.",
         "delete_backup_prompt":
-            "Удалить бэкап? (y)es / (n)o / (a)lways / (x)never",
+            "Удалить бэкап?",
     },
     "de": {
         "run_only_while_qbittorrent_closed":
@@ -73,7 +75,7 @@ TRANSLATIONS = {
         "backup_created": "Backup erstellt: {path}",
         "clean_complete": "Aufräumen abgeschlossen.",
         "delete_backup_prompt":
-            "Backup löschen? (y)es / (n)o / (a)lways / (x)never",
+            "Backup löschen?",
     },
     "fr": {
         "run_only_while_qbittorrent_closed":
@@ -84,7 +86,7 @@ TRANSLATIONS = {
         "backup_created": "Sauvegarde créée : {path}",
         "clean_complete": "Nettoyage terminé.",
         "delete_backup_prompt":
-            "Supprimer la sauvegarde ? (y)es / (n)o / (a)lways / (x)never",
+            "Supprimer la sauvegarde ?",
     },
     "es": {
         "run_only_while_qbittorrent_closed":
@@ -95,7 +97,7 @@ TRANSLATIONS = {
         "backup_created": "Copia de seguridad creada: {path}",
         "clean_complete": "Limpieza completada.",
         "delete_backup_prompt":
-            "¿Eliminar la copia de seguridad? (y)es / (n)o / (a)lways / (x)never",
+            "¿Eliminar la copia de seguridad?",
     },
     "it": {
         "run_only_while_qbittorrent_closed":
@@ -106,7 +108,7 @@ TRANSLATIONS = {
         "backup_created": "Backup creato: {path}",
         "clean_complete": "Pulizia completata.",
         "delete_backup_prompt":
-            "Eliminare il backup? (y)es / (n)o / (a)lways / (x)never",
+            "Eliminare il backup?",
     },
     "pt": {
         "run_only_while_qbittorrent_closed":
@@ -117,7 +119,7 @@ TRANSLATIONS = {
         "backup_created": "Backup criado: {path}",
         "clean_complete": "Limpeza concluída.",
         "delete_backup_prompt":
-            "Excluir o backup? (y)es / (n)o / (a)lways / (x)never",
+            "Excluir o backup?",
     },
     "zh-CN": {
         "run_only_while_qbittorrent_closed":
@@ -161,7 +163,7 @@ TRANSLATIONS = {
         "backup_created": "백업이 생성되었습니다: {path}",
         "clean_complete": "정리가 완료되었습니다.",
         "delete_backup_prompt":
-            "백업을 삭제하시겠습니까? (y)es / (n)o / (a)lways / (x)never",
+            "백업을 삭제하시겠습니까?",
     },
     "ar": {
         "run_only_while_qbittorrent_closed":
@@ -172,7 +174,7 @@ TRANSLATIONS = {
         "backup_created": "تم إنشاء نسخة احتياطية: {path}",
         "clean_complete": "تم التنظيف.",
         "delete_backup_prompt":
-            "هل تريد حذف النسخة الاحتياطية؟ (y)es / (n)o / (a)lways / (x)never",
+            "هل تريد حذف النسخة الاحتياطية؟",
     },
     "hi": {
         "run_only_while_qbittorrent_closed":
@@ -183,7 +185,7 @@ TRANSLATIONS = {
         "backup_created": "बैकअप बन गया: {path}",
         "clean_complete": "साफ करना पूर्ण हुआ।",
         "delete_backup_prompt":
-            "बैकअप हटाएँ? (y)es / (n)o / (a)lways / (x)never",
+            "बैकअप हटाएँ?",
     },
     "nl": {
         "run_only_while_qbittorrent_closed":
@@ -194,7 +196,7 @@ TRANSLATIONS = {
         "backup_created": "Backup aangemaakt: {path}",
         "clean_complete": "Opruimen voltooid.",
         "delete_backup_prompt":
-            "Backup verwijderen? (y)es / (n)o / (a)lways / (x)never",
+            "Backup verwijderen?",
     },
     "pl": {
         "run_only_while_qbittorrent_closed":
@@ -205,7 +207,7 @@ TRANSLATIONS = {
         "backup_created": "Utwórz backup: {path}",
         "clean_complete": "Czyszczenie zakończone.",
         "delete_backup_prompt":
-            "Usuń backup? (y)es / (n)o / (a)lways / (x)never",
+            "Usuń backup?",
     },
     "tr": {
         "run_only_while_qbittorrent_closed":
@@ -216,7 +218,7 @@ TRANSLATIONS = {
         "backup_created": "Yedek oluşturuldu: {path}",
         "clean_complete": "Temizleme tamamlandı.",
         "delete_backup_prompt":
-            "Yedek silinir mi? (y)es / (n)o / (a)lways / (x)never",
+            "Yedek silinir mi?",
     },
     "sv": {
         "run_only_while_qbittorrent_closed":
@@ -227,7 +229,7 @@ TRANSLATIONS = {
         "backup_created": "Säkerhetskopier skapad: {path}",
         "clean_complete": "Rensningen klar.",
         "delete_backup_prompt":
-            "Ta bort backupen? (y)es / (n)o / (a)lways / (x)never",
+            "Ta bort backupen?",
     },
     "uk": {
         "run_only_while_qbittorrent_closed":
@@ -238,7 +240,7 @@ TRANSLATIONS = {
         "backup_created": "Створено резервну копію: {path}",
         "clean_complete": "Очищення завершено.",
         "delete_backup_prompt":
-            "Видалити резервну копію? (y)es / (n)o / (a)lways / (x)never",
+            "Видалити резервну копію?",
     },
     "cs": {
         "run_only_while_qbittorrent_closed":
@@ -249,7 +251,7 @@ TRANSLATIONS = {
         "backup_created": "Záloha vytvořena: {path}",
         "clean_complete": "Úklid hotovný.",
         "delete_backup_prompt":
-            "Opravdu smazat zálohu? (y)es / (n)o / (a)lways / (x)never",
+            "Opravdu smazat zálohu?",
     },
     "el": {
         "run_only_while_qbittorrent_closed":
@@ -260,7 +262,7 @@ TRANSLATIONS = {
         "backup_created": "Δημιουργήθηκε αντιγραφή: {path}",
         "clean_complete": "Καθαρισμός ολοκληρώθηκε.",
         "delete_backup_prompt":
-            "Θα διαγράψω το backup; (y)es / (n)o / (a)lways / (x)never",
+            "Θα διαγράψω το backup;",
     },
 }
 
@@ -356,9 +358,15 @@ def integrity_check(connection: sqlite3.Connection) -> None:
         raise RuntimeError(f"Integrity check failed: {results}")
 
 
+def database_needs_clean(db_path: Path) -> bool:
+    with closing(sqlite3.connect(str(db_path), timeout=30)) as connection:
+        connection.execute("PRAGMA busy_timeout = 30000")
+        row = connection.execute("PRAGMA freelist_count").fetchone()
+        return bool(row and row[0] > 0)
+
+
 def clean_database(db_path: Path) -> tuple[int, int, Path | None]:
     original_size = db_path.stat().st_size
-    backup_path: Path | None = None
 
     with closing(sqlite3.connect(str(db_path), timeout=30)) as connection:
         connection.execute("PRAGMA busy_timeout = 30000")
@@ -370,16 +378,6 @@ def clean_database(db_path: Path) -> tuple[int, int, Path | None]:
 
         if free_pages_before == 0:
             return 0, 0, None
-
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        backup_path = db_path.with_name(
-            f"{db_path.stem}.backup_{stamp}{db_path.suffix}"
-        )
-
-        # SQLite's backup API produces a consistent backup, including any
-        # committed data that may currently reside in a WAL file.
-        with closing(sqlite3.connect(str(backup_path))) as backup:
-            connection.backup(backup)
 
         journal_mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
         if str(journal_mode).lower() == "wal":
@@ -396,7 +394,7 @@ def clean_database(db_path: Path) -> tuple[int, int, Path | None]:
     reclaimed_pages = max(0, free_pages_before - free_pages_after)
     reduced_bytes = max(0, original_size - new_size)
     _ = reclaimed_pages, reduced_bytes
-    return reclaimed_pages, reduced_bytes, backup_path
+    return reclaimed_pages, reduced_bytes, None
 
 
 def wait_for_key() -> None:
@@ -417,78 +415,54 @@ def wait_for_key() -> None:
 
 
 def config_path() -> Path:
-    return Path(__file__).resolve().parent / CONFIG_NAME
+    return app_folder() / CONFIG_NAME
 
 
 def load_config() -> dict:
     path = config_path()
-    if path.exists():
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            pass
-    return {}
-
-
-def save_config(config: dict) -> None:
-    path = config_path()
-    path.write_text(
-        json.dumps(config, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-
-
-def _choose_index_arrow(options: list[str]) -> int:
-    import termios
-    import tty
-
-    fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
-    index = 0
     try:
-        tty.setraw(fd)
-        while True:
-            ch = sys.stdin.read(1)
-            if ch == "\x1b":
-                seq = sys.stdin.read(1) + sys.stdin.read(1)
-                if seq == "[A":
-                    index = (index - 1) % len(options)
-                elif seq == "[B":
-                    index = (index + 1) % len(options)
-            elif ch in ("\r", "\n"):
-                return index
-            elif ch == "\x03":
-                raise KeyboardInterrupt
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        if not path.exists():
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return data
 
 
-def _choose_index_from_input(options: list[str], prompt: str) -> int:
-    while True:
-        try:
-            raw = input(prompt).strip()
-        except EOFError:
-            return 0
-        if raw == "":
-            return 0
-        lowered = raw.lower()
-        for i, opt in enumerate(options):
-            if lowered == opt.lower():
-                return i
-        if lowered.isdigit():
-            n = int(lowered)
-            if 1 <= n <= len(options):
-                return n - 1
-        for i, opt in enumerate(options):
-            name = opt.split(". ", 1)[-1] if ". " in opt else opt
-            if lowered == name.lower():
-                return i
-        for i, opt in enumerate(options):
-            if "(" in opt and ")" in opt:
-                token = opt.split("(")[1].split(")")[0]
-                if lowered == token.lower():
-                    return i
-        print("Invalid choice.")
+def save_config(config: dict) -> bool:
+    try:
+        path = config_path()
+        path.write_text(
+            json.dumps(config, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        return True
+    except OSError:
+        return False
+
+
+class SelectionCancelled(Exception):
+    """Raised when a menu selection is cancelled (Esc/Ctrl+C/EOF in cancel mode)."""
+
+
+def _menu_lines(
+    title: str, options: list[str], current: int | None = None
+) -> list[str]:
+    lines = [title]
+    for i, opt in enumerate(options, start=1):
+        marker = ">" if current is not None and i - 1 == current else " "
+        lines.append(f"{marker} {i}. {opt}")
+    lines.append("Use arrow keys to move, Enter to confirm, Esc to cancel.")
+    return lines
+
+
+def _print_menu(
+    title: str, options: list[str], current: int | None = None
+) -> None:
+    for line in _menu_lines(title, options, current):
+        print(line)
 
 
 def _arrow_keys_available() -> bool:
@@ -500,65 +474,103 @@ def _arrow_keys_available() -> bool:
         return False
 
 
-def _choose_from_list(options: list[str], prompt: str) -> int:
-    if sys.stdin.isatty() and _arrow_keys_available():
-        return _choose_index_arrow(options)
-    return _choose_index_from_input(options, prompt)
+def _arrow_selection(title: str, options: list[str], initial: int) -> int:
+    import termios
+    import tty
 
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    index = initial
 
-def select_language() -> str:
-    config = load_config()
-    lang = config.get("language")
-    if lang in TRANSLATIONS:
-        return lang
+    def redraw() -> None:
+        sys.stdout.write("\x1b[2J")
+        for line in _menu_lines(title, options, current=index):
+            sys.stdout.write(line + "\n")
+        sys.stdout.flush()
 
-    print("Choose language:")
-    for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1):
-        print(f"{i}. {name}")
-
-    if sys.stdin.isatty() and _arrow_keys_available():
-        options = [f"{i}. {name}" for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1)]
-        index = _choose_index_arrow(options)
-    else:
-        # Non-interactive fallback: accept a 2-letter code (case-insensitive),
-        # a native name, a number, or empty input (defaults to English).
+    try:
+        tty.setraw(fd)
+        redraw()
         while True:
-            try:
-                raw = input("Language: ").strip()
-            except EOFError:
-                raw = ""
-            if raw == "":
-                index = 0
-                break
-            lowered = raw.lower()
-            matched = False
-            for i, (code, name) in enumerate(LANGUAGE_CHOICES):
-                if lowered == code or lowered == name.lower():
-                    index = i
-                    matched = True
-                    break
-            if matched:
-                break
-            if lowered.isdigit():
-                n = int(lowered)
-                if 1 <= n <= len(LANGUAGE_CHOICES):
-                    index = n - 1
-                    break
-            print("Invalid choice.")
-            continue
-
-    lang = LANGUAGE_CHOICES[index][0]
-    config["language"] = lang
-    save_config(config)
-    return lang
+            ch = sys.stdin.read(1)
+            if ch == "\x1b":
+                seq = sys.stdin.read(1) + sys.stdin.read(1)
+                if seq == "[A":
+                    index = (index - 1) % len(options)
+                elif seq == "[B":
+                    index = (index + 1) % len(options)
+                else:
+                    raise SelectionCancelled()
+                redraw()
+            elif ch in ("\r", "\n"):
+                return index
+            elif ch == "\x03":
+                raise SelectionCancelled()
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-def translate(key: str) -> str:
-    lang = load_config().get("language", TRANSLATION_FALLBACK)
-    messages = TRANSLATIONS.get(lang)
-    if messages and key in messages:
-        return messages[key]
-    return TRANSLATIONS[TRANSLATION_FALLBACK][key]
+def _input_selection(
+    title: str,
+    options: list[str],
+    initial: int,
+    on_eof: str,
+    aliases: list[list[str]] | None = None,
+) -> int:
+    def show_menu() -> None:
+        print(title)
+        for i, opt in enumerate(options, start=1):
+            print(f"{i}. {opt}")
+        print("Enter the number of the desired option, or the option text.")
+
+    show_menu()
+    while True:
+        try:
+            raw = input("Select: ").strip()
+        except EOFError:
+            if on_eof == "default":
+                return initial
+            raise SelectionCancelled()
+        if raw == "":
+            if on_eof == "default":
+                return initial
+            raise SelectionCancelled()
+        lowered = raw.lower()
+        if lowered.isdigit():
+            n = int(lowered)
+            if 1 <= n <= len(options):
+                return n - 1
+        for i, opt in enumerate(options):
+            if lowered == opt.lower():
+                return i
+        if aliases is not None:
+            for i, alias_list in enumerate(aliases):
+                if lowered in [a.lower() for a in alias_list]:
+                    return i
+        print("Invalid choice.")
+        show_menu()
+
+
+def choose_from_list(
+    title: str,
+    options: list[str],
+    initial: int = 0,
+    on_eof: str = "default",
+    aliases: list[list[str]] | None = None,
+) -> int:
+    """Unified menu selection.
+
+    Interactive (TTY + termios/tty): arrow keys, Enter to confirm,
+    Esc/Ctrl+C cancels (raises SelectionCancelled). Otherwise falls back
+    to a numbered text menu; on_eof controls EOF/empty behavior
+    ("default" -> return initial, "cancel" -> raise SelectionCancelled).
+    """
+    if sys.stdin.isatty() and _arrow_keys_available():
+        try:
+            return _arrow_selection(title, options, initial)
+        except KeyboardInterrupt:
+            raise SelectionCancelled()
+    return _input_selection(title, options, initial, on_eof, aliases)
 
 
 # --- backup ---
@@ -570,15 +582,24 @@ def create_backup(db_path: Path) -> Path:
     return backup
 
 
-def confirm_remove_backup(backup: Path) -> bool:
-    lang = load_config().get("language", TRANSLATION_FALLBACK)
-    labels = LANGUAGE_BACKUP_OPTIONS.get(lang, LANGUAGE_BACKUP_OPTIONS[TRANSLATION_FALLBACK])
+def confirm_remove_backup(backup: Path) -> str:
+    """Return one of "delete", "always", "keep", "never", or "cancel"."""
+    lang = _ACTIVE_LANGUAGE
+    labels = LANGUAGE_BACKUP_OPTIONS.get(
+        lang, LANGUAGE_BACKUP_OPTIONS[TRANSLATION_FALLBACK]
+    )
     options = [f"{i}. {label}" for i, label in enumerate(labels, start=1)]
-    if sys.stdin.isatty() and _arrow_keys_available():
-        index = _choose_from_list(options, prompt="Delete backup? ")
-    else:
-        index = _choose_index_from_input(options, prompt="Delete backup? ")
-    return index in (0, 1)
+    try:
+        index = choose_from_list(
+            translate("delete_backup_prompt"),
+            options,
+            initial=2,
+            on_eof="cancel",
+            aliases=[[label] for label in labels],
+        )
+    except SelectionCancelled:
+        return "cancel"
+    return ["delete", "always", "keep", "never"][index]
 
 
 def remove_backup(backup: Path) -> None:
@@ -588,6 +609,48 @@ def remove_backup(backup: Path) -> None:
         send2trash.send2trash(str(backup))
     except ImportError:
         backup.unlink(missing_ok=True)
+
+
+# Selected language for the current run (avoids rereading the config on
+# every message).
+_ACTIVE_LANGUAGE = TRANSLATION_FALLBACK
+
+
+def select_language() -> str:
+    global _ACTIVE_LANGUAGE
+    config = load_config()
+    lang = config.get("language")
+    if isinstance(lang, str) and lang in TRANSLATIONS:
+        _ACTIVE_LANGUAGE = lang
+        return lang
+
+    options = [
+        f"{i}. {name}" for i, (code, name) in enumerate(LANGUAGE_CHOICES, start=1)
+    ]
+    aliases = [[code, name] for code, name in LANGUAGE_CHOICES]
+    try:
+        index = choose_from_list(
+            "Choose language:",
+            options,
+            initial=0,
+            on_eof="default",
+            aliases=aliases,
+        )
+    except SelectionCancelled:
+        index = 0
+    lang = LANGUAGE_CHOICES[index][0]
+    _ACTIVE_LANGUAGE = lang
+    config["language"] = lang
+    if not save_config(config):
+        print(translate("language_not_saved"))
+    return lang
+
+
+def translate(key: str) -> str:
+    messages = TRANSLATIONS.get(_ACTIVE_LANGUAGE)
+    if messages and key in messages:
+        return messages[key]
+    return TRANSLATIONS[TRANSLATION_FALLBACK][key]
 
 
 def main() -> int:
@@ -602,13 +665,39 @@ def main() -> int:
         print(translate("database_not_found"))
         return 1
 
+    if not database_needs_clean(db_path):
+        try:
+            clean_database(db_path)
+        except Exception:
+            print(translate("clean_failed"))
+            return 1
+        print(translate("clean_complete"))
+        return 0
+
     backup = create_backup(db_path)
     print(translate("backup_created").format(path=backup))
 
-    clean_database(db_path)
+    try:
+        clean_database(db_path)
+    except Exception:
+        # Keep the backup on disk.
+        print(translate("clean_failed"))
+        return 1
 
-    if confirm_remove_backup(backup):
+    config = load_config()
+    policy = config.get("backup_policy")
+    if policy in ("always", "never"):
+        action = policy
+    else:
+        action = confirm_remove_backup(backup)
+
+    if action in ("always", "never"):
+        config["backup_policy"] = action
+        save_config(config)
+
+    if action in ("always", "delete"):
         remove_backup(backup)
+    # action "keep" or "cancel": keep the backup.
 
     print(translate("clean_complete"))
     return 0
