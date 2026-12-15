@@ -75,7 +75,11 @@ TRANSLATIONS = {
         "stage_qb_running": "qBittorrent is running. The active database cannot be modified.",
         "stage_qb_close": "Close qBittorrent, then choose the database again.",
         "stage_check_space": "Checking available disk space...",
-        "stage_no_space": "Not enough free disk space for a backup.",
+        "stage_no_space": "Not enough free disk space for backup and database compaction.",
+        "stage_space_values": "Database footprint: {database}; available: {available}.",
+        "stage_space_required": "Required free space (backup + compaction + safety margin): {required}.",
+        "stage_space_retry": "Free up disk space, then press Enter to check again. Press Esc to exit.",
+        "stage_space_cancelled": "Operation cancelled. No backup was created.",
         "stage_required": "Estimated space required: {size}",
         "stage_backup": "2. Creating database backup...",
         "stage_backup_progress": "Pages copied: {done}/{total} ({percent:.1f}%)",
@@ -113,7 +117,11 @@ TRANSLATIONS = {
         "stage_qb_running": "qBittorrent запущен. Работа с активной базой невозможна.",
         "stage_qb_close": "Завершите qBittorrent, затем выберите базу снова.",
         "stage_check_space": "Проверяем свободное место на диске...",
-        "stage_no_space": "Недостаточно свободного места для резервной копии.",
+        "stage_no_space": "Недостаточно свободного места для резервной копии и очистки базы.",
+        "stage_space_values": "Размер базы с WAL: {database}; свободно: {available}.",
+        "stage_space_required": "Требуется свободного места (бэкап + очистка + запас): {required}.",
+        "stage_space_retry": "Освободите место и нажмите Enter для повторной проверки. Esc — выход.",
+        "stage_space_cancelled": "Работа отменена. Резервная копия не создавалась.",
         "stage_required": "Примерно требуется: {size}",
         "stage_backup": "2. Создаём резервную копию базы данных...",
         "stage_backup_progress": "Скопировано страниц: {done}/{total} ({percent:.1f}%)",
@@ -625,6 +633,56 @@ def wait_for_key() -> None:
         sys.stdin.read(1)
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def wait_for_enter_or_escape(prompt: str) -> bool:
+    """Return True on Enter to recheck, False on Esc to exit.
+
+    On a real terminal this reads a single key without echo. If raw mode is
+    unavailable, it falls back to a text field: empty input means Enter and
+    typing 'esc' means exit.
+    """
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        if sys.platform == "win32":
+            try:
+                import msvcrt
+                while True:
+                    key = msvcrt.getwch()
+                    if key in ("\\r", "\\n"):
+                        return True
+                    if key in ("\\x1b", "\\x03"):
+                        return False
+            except (ImportError, OSError):
+                pass
+        else:
+            try:
+                import termios
+                import tty
+                fd = sys.stdin.fileno()
+                old = termios.tcgetattr(fd)
+                try:
+                    tty.setraw(fd)
+                    while True:
+                        key = sys.stdin.read(1)
+                        if key in ("\\r", "\\n"):
+                            return True
+                        if key in ("\\x1b", "\\x03"):
+                            return False
+                finally:
+                    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+            except (ImportError, OSError, ValueError, termios.error if "termios" in locals() else OSError):
+                pass
+
+    while True:
+        try:
+            answer = input(prompt).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return False
+        if not answer:
+            return True
+        if answer in ("esc", "escape", "q", "quit"):
+            return False
+        print(prompt)
 
 
 # --- configuration and localization ---
@@ -1331,19 +1389,38 @@ def _run_application() -> int:
                     continue
             break
 
-        # Preflight free space before creating any backup.
-        screen.show(translate("stage_check_space"))
-        original_size = db_path.stat().st_size
-        free_space = shutil.disk_usage(db_path.parent).free
-        required_space = original_size + max(64 * 1024 * 1024, original_size // 10)
-        if free_space < required_space:
-            screen.finish(
+        # Stage 2. Verify disk space repeatedly until it is safe to proceed.
+        # Include the WAL file in the footprint, then reserve space for both
+        # the backup copy and SQLite's temporary VACUUM output, plus a margin.
+        while True:
+            screen.show(translate("stage_check_space"))
+            database_footprint = db_path.stat().st_size
+            wal_path = Path(str(db_path) + "-wal")
+            try:
+                if wal_path.is_file():
+                    database_footprint += wal_path.stat().st_size
+            except OSError:
+                pass
+            free_space = shutil.disk_usage(db_path.parent).free
+            safety_margin = max(64 * 1024 * 1024, database_footprint // 10)
+            required_space = (database_footprint * 2) + safety_margin
+            if free_space >= required_space:
+                break
+
+            screen.show(
                 translate("stage_no_space"),
-                f"Размер базы: {format_bytes(original_size)}",
-                f"Свободно: {format_bytes(free_space)}",
-                translate("stage_required").format(size=format_bytes(required_space)),
+                translate("stage_space_values").format(
+                    database=format_bytes(database_footprint),
+                    available=format_bytes(free_space),
+                ),
+                translate("stage_space_required").format(
+                    required=format_bytes(required_space)
+                ),
+                translate("stage_space_retry"),
             )
-            return 1
+            if not wait_for_enter_or_escape("Enter — повторить проверку; ESC — выход: "):
+                screen.finish(translate("stage_space_cancelled"))
+                return 0
 
         # 2. Backup begins only after the explicit database selection.
         screen.show(translate("stage_backup"), str(db_path))
