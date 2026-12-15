@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0.14]
+
+### Changed
+
+- Rebuilt startup as explicit stages: language, visible database discovery, mandatory database choice, qBittorrent activity check, disk-space preflight, backup, cleaning, results, backup decision, and exit.
+- A single discovered database is never selected automatically. If the live profile database is in use, selection returns to the database menu.
+- Added a persistent three-line application header and replaceable stage area; the final screen waits for a key.
+- Added backup page progress, a VACUUM activity indicator, and before/after/reclaimed size reporting.
+- Backup creation is refused when available disk space is below the estimated requirement.
+- Release title and versioned platform ZIP asset names now follow the qbdbcleaner naming convention.
+
+
 ## [0.5.0.13]
 
 ### Changed
