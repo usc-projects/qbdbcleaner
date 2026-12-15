@@ -1343,6 +1343,8 @@ def _run_application() -> int:
         # 2. Backup begins only after the explicit database selection.
         screen.show(translate("stage_backup"), str(db_path))
         def backup_progress(done, total):
+            if not screen.interactive:
+                return
             pct = 100.0 * done / total if total else 100.0
             screen.show(
                 translate("stage_backup"),
@@ -1358,6 +1360,8 @@ def _run_application() -> int:
         # 3. VACUUM exposes activity, but SQLite has no reliable percent API.
         screen.show(translate("stage_cleaning"))
         def clean_progress(_state, _unused):
+            if not screen.interactive:
+                return
             screen.show(translate("stage_cleaning"), translate("stage_cleaning_activity"))
         try:
             clean_database(db_path, progress=clean_progress)
