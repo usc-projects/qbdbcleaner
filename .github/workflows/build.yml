@@ -16,8 +16,8 @@ permissions:
 
 jobs:
   test:
-    name: Test and build check (\${{ matrix.os }})
-    runs-on: \${{ matrix.os }}
+    name: Test and build check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     env:
       PYTHONIOENCODING: utf-8
     strategy:
@@ -44,7 +44,7 @@ jobs:
         run: poetry check
 
       - name: Install project and build dependencies
-        run: poetry install --no-interaction
+        run: poetry install --no-root --no-interaction
 
       - name: Compile application and tests
         run: poetry run python -m py_compile qbdbcleaner.py test_qbdbcleaner.py
@@ -68,9 +68,9 @@ jobs:
     permissions:
       contents: write
     outputs:
-      tag: \${{ steps.version.outputs.tag }}
-      version: \${{ steps.version.outputs.version }}
-      release_notes: \${{ steps.changelog.outputs.release_notes }}
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      release_notes: ${{ steps.changelog.outputs.release_notes }}
 
     steps:
       - name: Check out tagged source
@@ -139,10 +139,10 @@ jobs:
 
       - name: Create or update GitHub Release
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ steps.version.outputs.tag }}
-          RELEASE_VERSION: \${{ steps.version.outputs.version }}
-          RELEASE_NOTES: \${{ steps.changelog.outputs.release_notes }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_NOTES: ${{ steps.changelog.outputs.release_notes }}
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --title "qbdbcleaner v$RELEASE_VERSION" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
@@ -169,15 +169,15 @@ jobs:
       - name: Package executable
         shell: bash
         env:
-          VERSION: \${{ needs.prepare-release.outputs.version }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          PACKAGE="qbdbcleaner-v\${VERSION}-linux-x64.zip"
+          PACKAGE="qbdbcleaner-v${VERSION}-linux-x64.zip"
           zip -j "$PACKAGE" qbdbcleaner
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
 
   release-windows-x64:
@@ -199,15 +199,15 @@ jobs:
       - name: Package executable
         shell: pwsh
         env:
-          VERSION: \${{ needs.prepare-release.outputs.version }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           $package = "qbdbcleaner-v$env:VERSION-win-x64.zip"
           Compress-Archive -Path qbdbcleaner.exe -DestinationPath $package -Force
           "PACKAGE=$package" >> $env:GITHUB_ENV
       - name: Publish package
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$env:RELEASE_TAG" "$env:PACKAGE" --clobber --repo "$env:GITHUB_REPOSITORY"
 
   release-windows-arm64:
@@ -229,15 +229,15 @@ jobs:
       - name: Package executable
         shell: pwsh
         env:
-          VERSION: \${{ needs.prepare-release.outputs.version }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           $package = "qbdbcleaner-v$env:VERSION-win-arm64.zip"
           Compress-Archive -Path qbdbcleaner.exe -DestinationPath $package -Force
           "PACKAGE=$package" >> $env:GITHUB_ENV
       - name: Publish package
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$env:RELEASE_TAG" "$env:PACKAGE" --clobber --repo "$env:GITHUB_REPOSITORY"
 
   release-macos-x64:
@@ -259,15 +259,15 @@ jobs:
       - name: Package executable
         shell: bash
         env:
-          VERSION: \${{ needs.prepare-release.outputs.version }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          PACKAGE="qbdbcleaner-v\${VERSION}-mac-x64.zip"
+          PACKAGE="qbdbcleaner-v${VERSION}-mac-x64.zip"
           zip -j "$PACKAGE" qbdbcleaner
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
 
   release-macos-arm64:
@@ -289,13 +289,13 @@ jobs:
       - name: Package executable
         shell: bash
         env:
-          VERSION: \${{ needs.prepare-release.outputs.version }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          PACKAGE="qbdbcleaner-v\${VERSION}-mac-arm64.zip"
+          PACKAGE="qbdbcleaner-v${VERSION}-mac-arm64.zip"
           zip -j "$PACKAGE" qbdbcleaner
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
