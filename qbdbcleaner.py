@@ -533,43 +533,40 @@ def database_needs_clean(db_path: Path) -> bool:
         return bool(row and row[0] > 0)
 
 
-def clean_database(db_path: Path) -> tuple[int, int, Path | None]:
+def clean_database(db_path: Path, progress=None) -> tuple[int, int, Path | None]:
     original_size = db_path.stat().st_size
-
     with closing(sqlite3.connect(str(db_path), timeout=30)) as connection:
         connection.execute("PRAGMA busy_timeout = 30000")
         integrity_check(connection)
-
-        free_pages_before = int(
-            connection.execute("PRAGMA freelist_count").fetchone()[0]
-        )
-
+        free_pages_before = int(connection.execute("PRAGMA freelist_count").fetchone()[0])
         if free_pages_before == 0:
             return 0, 0, None
-
         journal_mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
         if str(journal_mode).lower() == "wal":
             connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
-
-        connection.execute("VACUUM")
+        if progress:
+            progress("running", None)
+            connection.set_progress_handler(lambda: (progress("running", None) or 0), 10000)
+        try:
+            connection.execute("VACUUM")
+        finally:
+            connection.set_progress_handler(None, 0)
         integrity_check(connection)
-
-        free_pages_after = int(
-            connection.execute("PRAGMA freelist_count").fetchone()[0]
-        )
-
+        free_pages_after = int(connection.execute("PRAGMA freelist_count").fetchone()[0])
     new_size = db_path.stat().st_size
     reclaimed_pages = max(0, free_pages_before - free_pages_after)
     reduced_bytes = max(0, original_size - new_size)
-    _ = reclaimed_pages, reduced_bytes
     return reclaimed_pages, reduced_bytes, None
 
 
 def wait_for_key() -> None:
-    # Wait for a single key press (raw mode).
+    """Wait for one key on Windows or POSIX, restoring terminal state."""
+    if sys.platform == "win32":
+        import msvcrt
+        msvcrt.getwch()
+        return
     import termios
     import tty
-
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     try:
@@ -1056,18 +1053,25 @@ def choose_from_list(
 # --- backup ---
 
 
-def create_backup(db_path: Path) -> Path:
-    # Unique name so we never overwrite an existing backup.
+def create_backup(db_path: Path, progress=None) -> Path:
+    """Create a consistent SQLite backup and optionally report page progress."""
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    backup = db_path.with_name(
-        f"{db_path.stem}.backup_{stamp}{db_path.suffix}"
-    )
-    # Use SQLite's backup API so the copy includes committed WAL data.
-    with closing(sqlite3.connect(str(db_path), timeout=30)) as source:
-        source.execute("PRAGMA busy_timeout = 30000")
-        with closing(sqlite3.connect(str(backup))) as dest:
-            source.backup(dest)
-    return backup
+    backup = db_path.with_name(f"{db_path.stem}.backup_{stamp}{db_path.suffix}")
+    try:
+        with closing(sqlite3.connect(str(db_path), timeout=30)) as source:
+            source.execute("PRAGMA busy_timeout = 30000")
+            with closing(sqlite3.connect(str(backup))) as dest:
+                def report(status, remaining, total):
+                    if progress:
+                        progress(total - remaining, total)
+                source.backup(dest, pages=256, progress=report, sleep=0.05)
+        return backup
+    except Exception:
+        try:
+            backup.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def confirm_remove_backup(backup: Path) -> str:
@@ -1165,69 +1169,201 @@ def translate(key: str) -> str:
     return TRANSLATIONS[TRANSLATION_FALLBACK][key]
 
 
+def application_version() -> str:
+    try:
+        return (app_folder() / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "0.0.0.0"
+
+
+def build_date() -> str:
+    try:
+        target = Path(sys.executable if getattr(sys, "frozen", False) else __file__)
+        return datetime.fromtimestamp(target.stat().st_mtime).strftime("%Y-%m-%d")
+    except OSError:
+        return datetime.now().strftime("%Y-%m-%d")
+
+
+class ApplicationScreen:
+    """Persistent application header with a replaceable stage area."""
+    def __init__(self):
+        self.interactive = bool(sys.stdin.isatty() and sys.stdout.isatty())
+        self.show_header()
+
+    def show_header(self):
+        sys.stdout.write(
+            f"qbdbcleaner v{application_version()} ({build_date()})\n"
+            "qBittorrent fastresume database cleaner\n"
+            "---------------------------------------\n"
+        )
+        sys.stdout.flush()
+
+    def show(self, *lines):
+        if self.interactive:
+            sys.stdout.write("\x1b[?25l\x1b[4;1H\x1b[J")
+        else:
+            sys.stdout.write("\n")
+        for line in lines:
+            sys.stdout.write(str(line) + "\n")
+        sys.stdout.flush()
+
+    def finish(self, *lines):
+        self.show(*lines, "", "Press any key to exit...")
+        try:
+            wait_for_key()
+        except (EOFError, OSError, ValueError):
+            pass
+        finally:
+            if self.interactive:
+                sys.stdout.write("\x1b[?25h")
+                sys.stdout.flush()
+
+
+def format_bytes(value: int) -> str:
+    amount = float(max(0, value))
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if amount < 1024 or unit == "TB":
+            return f"{amount:.2f} {unit}"
+        amount /= 1024
+    return f"{amount:.2f} TB"
+
+
 def _run_application() -> int:
+    screen = ApplicationScreen()
     try:
+        # 0. Language selection.
+        screen.show("0. Выбор языка / Choose language")
         select_language()
+
+        # 0b. Visible database discovery stage.
+        screen.show("Ищем базы данных qBittorrent... Пожалуйста, подождите.")
+        databases = find_databases()
+        if not databases:
+            screen.finish(translate("database_not_found"))
+            return 1
+
+        # 1. Explicit choice is mandatory even for one discovered database.
+        while True:
+            screen.show(
+                f"1. Найдено баз данных: {len(databases)}",
+                "Выберите базу для очистки:",
+                *[f"{i + 1}. {path}" for i, path in enumerate(databases)],
+                "",
+                "Стрелки — выбор, Enter — подтвердить, Esc — выход.",
+            )
+            try:
+                selected = choose_from_list(
+                    "Выберите базу данных:",
+                    [str(path) for path in databases],
+                    initial=0,
+                    on_eof="cancel",
+                    numbered=True,
+                )
+            except SelectionCancelled:
+                screen.finish("Работа отменена.")
+                return 0
+            db_path = databases[selected]
+
+            # 1a. If the selected live profile DB is in use, return to choice.
+            if is_qbittorrent_profile_database(db_path):
+                try:
+                    running = qbittorrent_is_running()
+                except RuntimeError:
+                    screen.show(translate("qbittorrent_check_failed"))
+                    continue
+                if running:
+                    screen.show(
+                        "qBittorrent запущен, работа на активной базе невозможна.",
+                        "Завершите процесс и выберите базу снова.",
+                    )
+                    continue
+            break
+
+        # Preflight free space before creating any backup.
+        screen.show("Проверяем свободное место на диске...")
+        original_size = db_path.stat().st_size
+        free_space = shutil.disk_usage(db_path.parent).free
+        required_space = original_size + max(64 * 1024 * 1024, original_size // 10)
+        if free_space < required_space:
+            screen.finish(
+                "Недостаточно свободного места для резервной копии.",
+                f"Размер базы: {format_bytes(original_size)}",
+                f"Свободно: {format_bytes(free_space)}",
+                f"Требуется примерно: {format_bytes(required_space)}",
+            )
+            return 1
+
+        # 2. Backup begins only after the explicit database selection.
+        screen.show("2. Создаём резервную копию базы данных...", str(db_path))
+        def backup_progress(done, total):
+            pct = 100.0 * done / total if total else 100.0
+            screen.show(
+                "2. Создаём резервную копию базы данных...",
+                f"Скопировано страниц: {done}/{total} ({pct:.1f}%)",
+            )
+        backup = create_backup(db_path, progress=backup_progress)
+        screen.show(
+            "Резервная копия создана:",
+            str(backup),
+            f"Размер: {format_bytes(backup.stat().st_size)}",
+        )
+
+        # 3. VACUUM exposes activity, but SQLite has no reliable percent API.
+        screen.show("3. Выполняется очистка базы данных. Пожалуйста, подождите.")
+        def clean_progress(_state, _unused):
+            screen.show("3. Выполняется очистка базы данных...", "SQLite VACUUM работает...")
+        try:
+            clean_database(db_path, progress=clean_progress)
+            new_size = db_path.stat().st_size
+        except Exception as exc:
+            screen.finish(
+                "Очистка не удалась. Резервная копия сохранена.",
+                f"Бэкап: {backup}",
+                str(exc),
+            )
+            return 1
+
+        # 4. Show actual before/after file sizes.
+        freed = max(0, original_size - new_size)
+        screen.show(
+            "4. База данных очищена.",
+            f"До: {format_bytes(original_size)}",
+            f"После: {format_bytes(new_size)}",
+            f"Освобождено: {format_bytes(freed)}",
+            f"Резервная копия: {backup}",
+        )
+
+        # 5. Ask about backup; only always/never are persisted.
+        config = load_config()
+        policy = config.get("backup_policy")
+        if policy in ("always", "never"):
+            action = policy
+        else:
+            screen.show(
+                "5. Удалить резервную копию (по возможности в корзину)?",
+                str(backup),
+            )
+            action = confirm_remove_backup(backup)
+
+        if action in ("always", "never"):
+            config["backup_policy"] = action
+            save_config(config)
+        if action in ("always", "delete"):
+            remove_backup(backup)
+            backup_message = "5a. Резервная копия удалена."
+        else:
+            backup_message = f"5a. Резервная копия оставлена: {backup}"
+
+        # 6. Final screen waits for an explicit key press.
+        screen.finish(backup_message, "", "6. Работа программы завершена.")
+        return 0
     except SelectionCancelled:
-        # Escape means leave the program; do not select a default language.
+        screen.finish("Работа отменена пользователем.")
         return 0
-
-    databases = find_databases()
-    if not databases:
-        print(translate("database_not_found"))
+    except Exception as exc:
+        screen.finish("Произошла ошибка:", str(exc))
         return 1
 
-    db_path = select_database(databases)
-    if db_path is None:
-        return 0
-
-    # Only the live qBittorrent profile database is protected by the process
-    # check. A standalone database beside this utility is an independent copy.
-    if is_qbittorrent_profile_database(db_path):
-        try:
-            if qbittorrent_is_running():
-                print(translate("qbittorrent_running"))
-                return 1
-        except RuntimeError:
-            print(translate("qbittorrent_check_failed"))
-            return 1
-
-    if not database_needs_clean(db_path):
-        try:
-            clean_database(db_path)
-        except Exception:
-            print(translate("clean_failed"))
-            return 1
-        print(translate("clean_complete"))
-        return 0
-
-    backup = create_backup(db_path)
-    print(translate("backup_created").format(path=backup))
-
-    try:
-        clean_database(db_path)
-    except Exception:
-        # Keep the backup on disk.
-        print(translate("clean_failed"))
-        return 1
-
-    config = load_config()
-    policy = config.get("backup_policy")
-    if policy in ("always", "never"):
-        action = policy
-    else:
-        action = confirm_remove_backup(backup)
-
-    if action in ("always", "never"):
-        config["backup_policy"] = action
-        save_config(config)
-
-    if action in ("always", "delete"):
-        remove_backup(backup)
-    # action "keep" or "cancel": keep the backup.
-
-    print(translate("clean_complete"))
-    return 0
 
 def main() -> int:
     try:
