@@ -17,7 +17,10 @@ from pathlib import Path
 
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
+LOCK_NAME = "qbdbcleaner.lock"
 MAX_MENU_WIDTH = 100
+
+_INSTANCE_LOCK_HANDLE = None
 
 # Languages offered on first run (basic languages), English first.
 # Each entry: (language code, native name).
@@ -57,6 +60,8 @@ TRANSLATIONS = {
         "clean_complete": "Clean complete.",
         "clean_failed": "Cleaning failed; the backup was kept.",
         "language_not_saved": "Could not save the language setting.",
+        "instance_already_running": "Another instance is already running (PID: {pid}).",
+        "instance_lock_failed": "Unable to create or acquire the application lock.",
         "delete_backup_prompt":
             "Delete backup?",
     },
@@ -67,6 +72,8 @@ TRANSLATIONS = {
         "qbittorrent_running":
             "qBittorrent запущен. Закройте его и попробуйте снова.",
         "backup_created": "Бэкап создан: {path}",
+        "instance_already_running": "Программа уже запущена (PID: {pid}).",
+        "instance_lock_failed": "Не удалось создать или получить блокировку программы.",
         "clean_complete": "Очистка завершена.",
         "delete_backup_prompt":
             "Удалить бэкап?",
@@ -306,10 +313,23 @@ LANGUAGE_BACKUP_OPTIONS = {
 
 
 def app_folder() -> Path:
-    # When compiled with Nuitka, use the folder containing the EXE.
+    """Return the directory containing the original executable or source file."""
+    # Nuitka onefile's __file__ points into the unpacked cache. Its
+    # containing_dir points to the directory containing the original EXE.
+    compiled = globals().get("__compiled__")
+    if compiled is not None:
+        containing_dir = getattr(compiled, "containing_dir", None)
+        if containing_dir:
+            return Path(containing_dir).resolve()
+
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
+
+
+def data_folder() -> Path:
+    """Return the persistent user-data directory beside the executable."""
+    return app_folder() / "data"
 
 
 def qbittorrent_profile_database_path() -> Path | None:
@@ -561,15 +581,28 @@ def wait_for_key() -> None:
 
 
 def config_path() -> Path:
+    return data_folder() / CONFIG_NAME
+
+
+def legacy_config_path() -> Path:
+    """Return the pre-data-directory configuration path for migration."""
     return app_folder() / CONFIG_NAME
 
 
 def load_config() -> dict:
     path = config_path()
     try:
-        if not path.exists():
-            return {}
-        data = json.loads(path.read_text(encoding="utf-8"))
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            # Preserve settings created by versions that stored the config
+            # beside the executable. Copy them into data on first read.
+            legacy_path = legacy_config_path()
+            if legacy_path == path or not legacy_path.exists():
+                return {}
+            data = json.loads(legacy_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                save_config(data)
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):
@@ -580,6 +613,7 @@ def load_config() -> dict:
 def save_config(config: dict) -> bool:
     try:
         path = config_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(config, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
@@ -587,6 +621,86 @@ def save_config(config: dict) -> bool:
         return True
     except OSError:
         return False
+
+
+class InstanceAlreadyRunning(Exception):
+    """Raised when another process owns the application lock."""
+
+    def __init__(self, pid: int | None = None):
+        super().__init__("Another qbdbcleaner instance is already running.")
+        self.pid = pid
+
+
+def lock_path() -> Path:
+    return data_folder() / LOCK_NAME
+
+
+def _read_lock_pid(handle) -> int | None:
+    try:
+        handle.seek(0)
+        value = handle.read(64).decode("ascii", errors="ignore").strip()
+        pid = int(value)
+        return pid if pid > 0 else None
+    except (OSError, ValueError):
+        return None
+
+
+def acquire_instance_lock() -> None:
+    """Acquire a non-blocking OS lock and save this process PID.
+
+    The OS releases the lock automatically after a normal exit or a crash.
+    The lock file remains as a small PID record and is overwritten by the
+    next process that successfully acquires the lock.
+    """
+    global _INSTANCE_LOCK_HANDLE
+
+    if _INSTANCE_LOCK_HANDLE is not None:
+        return
+
+    path = lock_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(str(path), os.O_CREAT | os.O_RDWR, 0o600)
+    handle = os.fdopen(descriptor, "r+b", buffering=0)
+
+    try:
+        handle.seek(0)
+        if sys.platform == "win32":
+            import msvcrt
+
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
+        else:
+            import fcntl
+
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
+            except OSError as exc:
+                if exc.errno in (11, 13, 35):
+                    raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
+                raise
+
+        handle.seek(0)
+        handle.write(f"{os.getpid()}\n".encode("ascii"))
+        handle.truncate()
+        handle.flush()
+        os.fsync(handle.fileno())
+        _INSTANCE_LOCK_HANDLE = handle
+    except Exception:
+        handle.close()
+        raise
+
+
+def release_instance_lock() -> None:
+    """Release the process lock while retaining the last PID for diagnostics."""
+    global _INSTANCE_LOCK_HANDLE
+    handle = _INSTANCE_LOCK_HANDLE
+    _INSTANCE_LOCK_HANDLE = None
+    if handle is not None:
+        handle.close()
 
 
 class SelectionCancelled(Exception):
@@ -1021,7 +1135,7 @@ def translate(key: str) -> str:
     return TRANSLATIONS[TRANSLATION_FALLBACK][key]
 
 
-def main() -> int:
+def _run_application() -> int:
     try:
         select_language()
     except SelectionCancelled:
@@ -1084,6 +1198,23 @@ def main() -> int:
 
     print(translate("clean_complete"))
     return 0
+
+def main() -> int:
+    try:
+        acquire_instance_lock()
+    except InstanceAlreadyRunning as exc:
+        pid = str(exc.pid) if exc.pid is not None else "unknown"
+        print(translate("instance_already_running").format(pid=pid))
+        return 1
+    except OSError:
+        print(translate("instance_lock_failed"))
+        return 1
+
+    try:
+        return _run_application()
+    finally:
+        release_instance_lock()
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
