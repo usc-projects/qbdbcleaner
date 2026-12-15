@@ -369,12 +369,15 @@ class WindowsBackendTest(unittest.TestCase):
     def test_lone_esc_cancels_without_extra_reads(self):
         fake = FakeMsvcrt(["\x1b"])
         restore = mock.Mock()
+        stdout = io.StringIO()
         with mock.patch.dict(sys.modules, {"msvcrt": fake}), \
              mock.patch.object(self.q, "_enable_windows_vt", return_value=restore), \
-             mock.patch("sys.stdout", io.StringIO()):
+             mock.patch("sys.stdout", stdout):
             with self.assertRaises(self.q.SelectionCancelled):
                 self.q._arrow_selection_windows("Pick:", ["A", "B"], 0)
         self.assertEqual(fake.reads, ["\x1b"])
+        self.assertIn("\x1b[?25l", stdout.getvalue())
+        self.assertIn("\x1b[?25h", stdout.getvalue())
         restore.assert_called_once()
 
     def test_ctrl_c_cancels(self):
@@ -776,7 +779,8 @@ class MainQbittorrentTest(unittest.TestCase):
     def test_multiple_databases_uses_selected_database(self):
         first = Path("app-folder") / "torrents.db"
         second = Path("profile") / "torrents.db"
-        with mock.patch.object(self.q, "choose_from_list", return_value=1) as choose:
+        with mock.patch.object(self.q, "app_folder", return_value=first.parent), \
+             mock.patch.object(self.q, "choose_from_list", return_value=1) as choose:
             selected = self.q.select_database([first, second])
         self.assertEqual(selected, second)
         choose.assert_called_once()
@@ -795,9 +799,6 @@ class MainQbittorrentTest(unittest.TestCase):
                     Path("profile") / "torrents.db",
                 ])
             )
-
-
-
 
 class TranslateFallbackTest(unittest.TestCase):
     def test_missing_key_falls_back_to_english(self):

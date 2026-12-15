@@ -828,9 +828,9 @@ def _arrow_selection_windows(
                     redraw()
     finally:
         try:
-            vt_restore()
-        finally:
             _show_menu_cursor()
+        finally:
+            vt_restore()
 
 
 def _input_selection(
@@ -1084,9 +1084,6 @@ def main() -> int:
 
     print(translate("clean_complete"))
     return 0
-
-
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
