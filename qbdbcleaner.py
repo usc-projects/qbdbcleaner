@@ -1404,7 +1404,7 @@ def _run_application() -> int:
             screen.show()
             try:
                 selected = choose_from_list(
-                    "\\n".join(menu_title_lines),
+                    "\n".join(menu_title_lines),
                     [str(path) for path in databases],
                     initial=0,
                     on_eof="cancel",
