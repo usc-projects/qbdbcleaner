@@ -20,6 +20,7 @@ DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
+APP_VERSION = "0.5.0.14"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
@@ -1170,11 +1171,7 @@ def translate(key: str) -> str:
 
 
 def application_version() -> str:
-    try:
-        return (app_folder() / "VERSION").read_text(encoding="utf-8").strip()
-    except OSError:
-        return "0.0.0.0"
-
+    return APP_VERSION
 
 def build_date() -> str:
     try:
