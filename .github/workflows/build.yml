@@ -129,7 +129,7 @@ jobs:
       - name: Install Nuitka
         run: python -m pip install nuitka
       - name: Build executable
-        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+        run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
         run: zip -j qbdbcleaner-linux-x64.zip qbdbcleaner
       - name: Publish package
@@ -153,7 +153,7 @@ jobs:
       - name: Install Nuitka
         run: python -m pip install nuitka
       - name: Build executable
-        run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+        run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
       - name: Package executable
         shell: pwsh
         run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-x64.zip -Force
@@ -178,7 +178,7 @@ jobs:
       - name: Install Nuitka
         run: python -m pip install nuitka
       - name: Build executable
-        run: python -m nuitka --onefile --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+        run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
       - name: Package executable
         shell: pwsh
         run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-arm64.zip -Force
@@ -203,7 +203,7 @@ jobs:
       - name: Install Nuitka
         run: python -m pip install nuitka
       - name: Build executable
-        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+        run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
         run: zip -j qbdbcleaner-macos-x64.zip qbdbcleaner
       - name: Publish package
@@ -227,7 +227,7 @@ jobs:
       - name: Install Nuitka
         run: python -m pip install nuitka
       - name: Build executable
-        run: python -m nuitka --onefile --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+        run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
         run: zip -j qbdbcleaner-macos-arm64.zip qbdbcleaner
       - name: Publish package
