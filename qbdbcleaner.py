@@ -1034,6 +1034,11 @@ def _input_selection(
     numbered: bool = True,
 ) -> int:
     def show_menu() -> None:
+        # In text-input fallback, keep the fixed application header and
+        # replace only the stage area when a real terminal is available.
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            sys.stdout.write("\x1b[4;1H\x1b[J")
+            sys.stdout.flush()
         print(title)
         for i, opt in enumerate(options, start=1):
             if numbered:
