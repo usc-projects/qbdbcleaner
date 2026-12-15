@@ -1380,8 +1380,7 @@ def format_bytes(value: int) -> str:
 def _run_application() -> int:
     screen = ApplicationScreen()
     try:
-        # 0. Language selection.
-        screen.show(translate("stage_language"))
+        # Language selection is the first screen; its menu already has a title.
         select_language()
 
         # 0b. Visible database discovery stage.
@@ -1394,7 +1393,7 @@ def _run_application() -> int:
         # 1. Explicit choice is mandatory even for one discovered database.
         selection_notice = None
         while True:
-            stage_lines = [translate("stage_found").format(count=len(databases))]
+            stage_lines = [translate("stage_found").format(count=len(databases)), ""]
             if selection_notice:
                 stage_lines.extend(selection_notice)
             screen.show(*stage_lines)
@@ -1466,13 +1465,26 @@ def _run_application() -> int:
 
         # 2. Backup begins only after the explicit database selection.
         screen.show(translate("stage_backup"), str(db_path))
+        last_backup_update = 0.0
+        last_backup_percent = -1
         def backup_progress(done, total):
+            nonlocal last_backup_update, last_backup_percent
             if not screen.interactive:
                 return
+            now = time.monotonic()
+            percent = int(100 * done / total) if total else 100
+            if percent < 100 and now - last_backup_update < 0.5:
+                return
+            if percent == last_backup_percent and percent < 100:
+                return
+            last_backup_update = now
+            last_backup_percent = percent
             pct = 100.0 * done / total if total else 100.0
             screen.show(
                 translate("stage_backup"),
-                translate("stage_backup_progress").format(done=done, total=total, percent=pct),
+                translate("stage_backup_progress").format(
+                    done=done, total=total, percent=pct
+                ),
             )
         backup = create_backup(db_path, progress=backup_progress)
         screen.show(
@@ -1483,9 +1495,15 @@ def _run_application() -> int:
 
         # 3. VACUUM exposes activity, but SQLite has no reliable percent API.
         screen.show(translate("stage_cleaning"))
+        last_clean_update = 0.0
         def clean_progress(_state, _unused):
+            nonlocal last_clean_update
             if not screen.interactive:
                 return
+            now = time.monotonic()
+            if now - last_clean_update < 0.75:
+                return
+            last_clean_update = now
             screen.show(translate("stage_cleaning"), translate("stage_cleaning_activity"))
         try:
             clean_database(db_path, progress=clean_progress)
@@ -1502,22 +1520,30 @@ def _run_application() -> int:
         freed = max(0, original_size - new_size)
         screen.show(
             translate("stage_cleaned"),
+            "",
             translate("stage_before").format(size=format_bytes(original_size)),
             translate("stage_after").format(size=format_bytes(new_size)),
             translate("stage_freed").format(size=format_bytes(freed)),
-            f"Резервная копия: {backup}",
+            "",
+            f"{translate('backup_created')} {backup}",
+            "",
+            translate("stage_continue"),
         )
+        # Keep the measured result visible until the user has read it.
+        if not wait_for_enter_or_escape(translate("stage_continue_input")):
+            screen.finish(
+                translate("stage_backup_kept").format(path=backup),
+                "",
+                translate("stage_finished"),
+            )
+            return 0
 
-        # 5. Ask about backup; only always/never are persisted.
+        # Ask about backup; only always/never are persisted.
         config = load_config()
         policy = config.get("backup_policy")
         if policy in ("always", "never"):
             action = policy
         else:
-            screen.show(
-                translate("stage_delete_backup"),
-                str(backup),
-            )
             action = confirm_remove_backup(backup)
 
         if action in ("always", "never"):
