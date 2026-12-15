@@ -793,13 +793,96 @@ class MainQbittorrentTest(unittest.TestCase):
         self.release_lock_mock = self.release_lock.start()
         self.addCleanup(self.acquire_lock.stop)
         self.addCleanup(self.release_lock.stop)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.db = self.root / "torrents.db"
+        self.db.write_bytes(b"x" * 1024)
+        self.backup = self.root / "torrents.backup.db"
+        self.backup.write_bytes(b"backup")
 
-    def test_lock_contention_exits_before_language_prompt(self):
+        class FakeScreen:
+            def __init__(inner):
+                inner.lines = []
+            def show(inner, *lines):
+                inner.lines.append(tuple(str(x) for x in lines))
+            def finish(inner, *lines):
+                inner.lines.append(tuple(str(x) for x in lines))
+        self.screen_cls = mock.patch.object(self.q, "ApplicationScreen", FakeScreen)
+        self.screen_cls.start()
+        self.addCleanup(self.screen_cls.stop)
+
+    def run_app(self, databases=None, selections=(0,), profile=False, running=False):
+        choices = list(selections)
+        choose = mock.Mock(side_effect=choices)
+        usage = type("Usage", (), {"free": 10 * 1024**3})()
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=databases or [self.db]), \
+             mock.patch.object(self.q, "choose_from_list", choose), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=profile), \
+             mock.patch.object(self.q, "qbittorrent_is_running", return_value=running), \
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(self.q, "create_backup", return_value=self.backup) as backup, \
+             mock.patch.object(self.q, "clean_database", return_value=(1, 1024, None)) as clean, \
+             mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
+             mock.patch.object(self.q, "load_config", return_value={}), \
+             mock.patch.object(self.q, "save_config", return_value=True), \
+             mock.patch.object(self.q, "remove_backup") as remove:
+            rc = self.q._run_application()
+        return rc, choose, backup, clean, remove
+
+    def test_single_database_still_requires_explicit_selection(self):
+        rc, choose, backup, clean, _ = self.run_app()
+        self.assertEqual(rc, 0)
+        choose.assert_called_once()
+        backup.assert_called_once_with(self.db, progress=mock.ANY)
+        clean.assert_called_once_with(self.db, progress=mock.ANY)
+
+    def test_profile_database_running_returns_to_selection(self):
+        selections = [0, 0]
+        choose = mock.Mock(side_effect=selections)
+        usage = type("Usage", (), {"free": 10 * 1024**3})()
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", choose), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=True), \
+             mock.patch.object(self.q, "qbittorrent_is_running", side_effect=[True, False]), \
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(self.q, "create_backup", return_value=self.backup), \
+             mock.patch.object(self.q, "clean_database", return_value=(0, 0, None)), \
+             mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
+             mock.patch.object(self.q, "load_config", return_value={}), \
+             mock.patch.object(self.q, "save_config", return_value=True):
+            self.assertEqual(self.q._run_application(), 0)
+        self.assertEqual(choose.call_count, 2)
+
+    def test_insufficient_disk_space_stops_before_backup(self):
+        usage = type("Usage", (), {"free": 1})()
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", return_value=0), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(self.q, "create_backup") as backup, \
+             mock.patch.object(self.q, "wait_for_key"):
+            self.assertEqual(self.q._run_application(), 1)
+        backup.assert_not_called()
+
+    def test_escape_at_database_selection_exits_without_backup(self):
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", side_effect=self.q.SelectionCancelled), \
+             mock.patch.object(self.q, "wait_for_key"), \
+             mock.patch.object(self.q, "create_backup") as backup:
+            self.assertEqual(self.q._run_application(), 0)
+        backup.assert_not_called()
+
+    def test_lock_contention_exits_before_application(self):
         self.acquire_lock_mock.side_effect = self.q.InstanceAlreadyRunning(4321)
-        with mock.patch.object(self.q, "select_language") as select_language, \
+        with mock.patch.object(self.q, "_run_application") as run, \
              mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(self.q.main(), 1)
-        select_language.assert_not_called()
+        run.assert_not_called()
         self.release_lock_mock.assert_not_called()
 
     def test_lock_is_released_after_application_returns(self):
@@ -807,97 +890,6 @@ class MainQbittorrentTest(unittest.TestCase):
             self.assertEqual(self.q.main(), 0)
         self.release_lock_mock.assert_called_once_with()
 
-    def test_escape_exits_without_searching_or_checking_process(self):
-        with mock.patch.object(
-            self.q, "select_language", side_effect=self.q.SelectionCancelled
-        ), mock.patch.object(self.q, "find_databases") as find_dbs, \
-             mock.patch.object(self.q, "qbittorrent_is_running") as process_check:
-            self.assertEqual(self.q.main(), 0)
-        find_dbs.assert_not_called()
-        process_check.assert_not_called()
-
-    def test_no_database_is_reported_before_process_check(self):
-        out = io.StringIO()
-        with mock.patch.object(self.q, "select_language", return_value="en"), \
-             mock.patch.object(self.q, "find_databases", return_value=[]), \
-             mock.patch.object(self.q, "qbittorrent_is_running") as process_check, \
-             mock.patch("sys.stdout", out):
-            rc = self.q.main()
-        self.assertEqual(rc, 1)
-        self.assertIn("Database not found.", out.getvalue())
-        process_check.assert_not_called()
-
-    def test_application_folder_copy_can_be_cleaned_while_qbittorrent_runs(self):
-        db_path = Path("app-folder") / "torrents.db"
-        out = io.StringIO()
-        with mock.patch.object(self.q, "select_language", return_value="en"), \
-             mock.patch.object(self.q, "find_databases", return_value=[db_path]), \
-             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
-             mock.patch.object(self.q, "qbittorrent_is_running") as process_check, \
-             mock.patch.object(self.q, "database_needs_clean", return_value=False), \
-             mock.patch.object(self.q, "clean_database") as clean, \
-             mock.patch("sys.stdout", out):
-            rc = self.q.main()
-        self.assertEqual(rc, 0)
-        process_check.assert_not_called()
-        clean.assert_called_once_with(db_path)
-        self.assertIn("Clean complete.", out.getvalue())
-
-    def test_profile_database_is_blocked_while_qbittorrent_runs(self):
-        db_path = Path("profile") / "torrents.db"
-        out = io.StringIO()
-        with mock.patch.object(self.q, "select_language", return_value="en"), \
-             mock.patch.object(self.q, "find_databases", return_value=[db_path]), \
-             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=True), \
-             mock.patch.object(self.q, "qbittorrent_is_running", return_value=True) as process_check, \
-             mock.patch.object(self.q, "database_needs_clean") as needs_clean, \
-             mock.patch("sys.stdout", out):
-            rc = self.q.main()
-        self.assertEqual(rc, 1)
-        process_check.assert_called_once_with()
-        needs_clean.assert_not_called()
-        self.assertIn("qBittorrent is running.", out.getvalue())
-
-    def test_profile_database_fails_closed_when_process_check_fails(self):
-        db_path = Path("profile") / "torrents.db"
-        out = io.StringIO()
-        with mock.patch.object(self.q, "select_language", return_value="en"), \
-             mock.patch.object(self.q, "find_databases", return_value=[db_path]), \
-             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=True), \
-             mock.patch.object(self.q, "qbittorrent_is_running", side_effect=RuntimeError), \
-             mock.patch.object(self.q, "database_needs_clean") as needs_clean, \
-             mock.patch("sys.stdout", out):
-            rc = self.q.main()
-        self.assertEqual(rc, 1)
-        needs_clean.assert_not_called()
-        self.assertIn(
-            "Unable to determine whether qBittorrent is running.",
-            out.getvalue(),
-        )
-
-    def test_multiple_databases_uses_selected_database(self):
-        first = Path("app-folder") / "torrents.db"
-        second = Path("profile") / "torrents.db"
-        with mock.patch.object(self.q, "app_folder", return_value=first.parent), \
-             mock.patch.object(self.q, "choose_from_list", return_value=1) as choose:
-            selected = self.q.select_database([first, second])
-        self.assertEqual(selected, second)
-        choose.assert_called_once()
-        self.assertEqual(choose.call_args.args[1], [
-            f"Application folder: {first}",
-            f"qBittorrent profile: {second}",
-        ])
-
-    def test_multiple_database_selection_can_be_cancelled(self):
-        with mock.patch.object(
-            self.q, "choose_from_list", side_effect=self.q.SelectionCancelled
-        ):
-            self.assertIsNone(
-                self.q.select_database([
-                    Path("app-folder") / "torrents.db",
-                    Path("profile") / "torrents.db",
-                ])
-            )
 
 class TranslateFallbackTest(unittest.TestCase):
     def test_missing_key_falls_back_to_english(self):
