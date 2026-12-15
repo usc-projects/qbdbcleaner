@@ -556,7 +556,8 @@ class DatabaseDiscoveryTest(unittest.TestCase):
 
     def test_linux_profile_path_honors_xdg_data_home(self):
         with mock.patch("sys.platform", "linux"), \
-             mock.patch.dict("os.environ", {"XDG_DATA_HOME": "/tmp/test-data"}):
+             mock.patch.dict("os.environ", {"XDG_DATA_HOME": "/tmp/test-data"}), \
+             mock.patch.object(Path, "is_absolute", return_value=True):
             path = self.q.qbittorrent_profile_database_path()
         self.assertEqual(
             path,
