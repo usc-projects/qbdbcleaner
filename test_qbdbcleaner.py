@@ -129,7 +129,7 @@ class SelectLanguageTest(unittest.TestCase):
         self.q.config_path = lambda: self.cfg
 
     def test_legacy_root_config_is_moved_into_data_directory(self):
-        root = Path(self.tmp.name)
+        root = Path(self.tmp)
         legacy = root / "qbdbcleaner.json"
         current = root / "data" / "qbdbcleaner.json"
         legacy.write_text(json.dumps({"language": "ru"}), encoding="utf-8")
