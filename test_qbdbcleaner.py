@@ -801,9 +801,11 @@ class MainQbittorrentTest(unittest.TestCase):
         self.backup = self.root / "torrents.backup.db"
         self.backup.write_bytes(b"backup")
 
+        self.screen_instances = []
         class FakeScreen:
             def __init__(inner):
                 inner.lines = []
+                self.screen_instances.append(inner)
             def show(inner, *lines):
                 inner.lines.append(tuple(str(x) for x in lines))
             def finish(inner, *lines):
@@ -855,6 +857,15 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "save_config", return_value=True):
             self.assertEqual(self.q._run_application(), 0)
         self.assertEqual(choose.call_count, 2)
+        displayed = [
+            line
+            for screen in self.screen_instances
+            for group in screen.lines
+            for line in group
+        ]
+        self.assertTrue(
+            any("qBittorrent is running." in line for line in displayed)
+        )
 
     def test_local_application_database_ignores_running_qbittorrent(self):
         with mock.patch.object(self.q, "select_language"), \
@@ -888,6 +899,7 @@ class MainQbittorrentTest(unittest.TestCase):
             self.assertEqual(self.q._run_application(), 0)
         self.assertEqual(disk_usage.call_count, 2)
         wait_action.assert_called_once()
+        self.assertIn("Press Enter", wait_action.call_args.args[0])
         backup.assert_called_once_with(self.db, progress=mock.ANY)
 
     def test_insufficient_disk_space_escape_exits_without_backup(self):
@@ -932,6 +944,28 @@ class MainQbittorrentTest(unittest.TestCase):
 class WaitForSpaceActionTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
+
+    def test_windows_enter_requests_recheck(self):
+        fake = FakeMsvcrt(["\\r"])
+        class TtyInput(io.StringIO):
+            def isatty(self):
+                return True
+        with mock.patch("sys.platform", "win32"), \\
+             mock.patch("sys.stdin", TtyInput()), \\
+             mock.patch("sys.stdout", FakeStdout()), \\
+             mock.patch.dict(sys.modules, {"msvcrt": fake}):
+            self.assertTrue(self.q.wait_for_enter_or_escape("retry: "))
+
+    def test_windows_escape_requests_exit(self):
+        fake = FakeMsvcrt(["\\x1b"])
+        class TtyInput(io.StringIO):
+            def isatty(self):
+                return True
+        with mock.patch("sys.platform", "win32"), \\
+             mock.patch("sys.stdin", TtyInput()), \\
+             mock.patch("sys.stdout", FakeStdout()), \\
+             mock.patch.dict(sys.modules, {"msvcrt": fake}):
+            self.assertFalse(self.q.wait_for_enter_or_escape("retry: "))
 
     def test_text_fallback_enter_requests_recheck(self):
         with mock.patch("sys.stdin.isatty", return_value=False), \
