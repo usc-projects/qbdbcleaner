@@ -26,12 +26,12 @@ Active development is not planned.
 
 Prebuilt packages are generated on demand for these native targets. Each download is a ZIP archive containing the platform executable. GitHub automatically provides source code archives in ZIP and TAR.GZ formats.
 <pre>
-| Platform | CPU architecture    | Package                         |
-| Linux    | x86_64              | `qbdbcleaner-linux-x64.zip`     |
-| Windows  | x86_64              | `qbdbcleaner-windows-x64.zip`   |
-| Windows  | ARM64               | `qbdbcleaner-windows-arm64.zip` |
-| macOS    | Intel x86_64        | `qbdbcleaner-macos-x64.zip`     |
-| macOS    | Apple Silicon ARM64 | `qbdbcleaner-macos-arm64.zip`   |
+| Platform | CPU architecture    | Package                       |
+| Linux    | x86_64              | qbdbcleaner-linux-x64.zip     |
+| Windows  | x86_64              | qbdbcleaner-windows-x64.zip   |
+| Windows  | ARM64               | qbdbcleaner-windows-arm64.zip |
+| macOS    | Intel x86_64        | qbdbcleaner-macos-x64.zip     |
+| macOS    | Apple Silicon ARM64 | qbdbcleaner-macos-arm64.zip   |
 </pre>
 
 ## Build from source
