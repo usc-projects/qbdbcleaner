@@ -79,6 +79,7 @@ TRANSLATIONS = {
         "stage_space_values": "Database footprint: {database}; available: {available}.",
         "stage_space_required": "Required free space (backup + compaction + safety margin): {required}.",
         "stage_space_retry": "Free up disk space, then press Enter to check again. Press Esc to exit.",
+        "stage_space_input": "Press Enter to check again, or type esc to exit: ",
         "stage_space_cancelled": "Operation cancelled. No backup was created.",
         "stage_required": "Estimated space required: {size}",
         "stage_backup": "2. Creating database backup...",
@@ -121,6 +122,7 @@ TRANSLATIONS = {
         "stage_space_values": "Размер базы с WAL: {database}; свободно: {available}.",
         "stage_space_required": "Требуется свободного места (бэкап + очистка + запас): {required}.",
         "stage_space_retry": "Освободите место и нажмите Enter для повторной проверки. Esc — выход.",
+        "stage_space_input": "Enter — повторить проверку; введите esc для выхода: ",
         "stage_space_cancelled": "Работа отменена. Резервная копия не создавалась.",
         "stage_required": "Примерно требуется: {size}",
         "stage_backup": "2. Создаём резервную копию базы данных...",
@@ -1098,11 +1100,18 @@ def _input_selection(
     aliases: list[list[str]] | None = None,
     numbered: bool = True,
 ) -> int:
+    menu_origin_saved = False
+
     def show_menu() -> None:
-        # In text-input fallback, keep the fixed application header and
-        # replace only the stage area when a real terminal is available.
+        nonlocal menu_origin_saved
+        # Keep any stage notice above the menu. On invalid input, redraw only
+        # the menu area rather than erasing the notice or fixed app header.
         if sys.stdin.isatty() and sys.stdout.isatty():
-            sys.stdout.write("\x1b[4;1H\x1b[J")
+            if menu_origin_saved:
+                sys.stdout.write("\x1b[u\x1b[J")
+            else:
+                sys.stdout.write("\x1b[s")
+                menu_origin_saved = True
             sys.stdout.flush()
         print(title)
         for i, opt in enumerate(options, start=1):
@@ -1360,17 +1369,15 @@ def _run_application() -> int:
             return 1
 
         # 1. Explicit choice is mandatory even for one discovered database.
+        selection_notice = None
         while True:
-            screen.show(
-                translate("stage_found").format(count=len(databases)),
-                translate("stage_choose"),
-                *[f"{i + 1}. {path}" for i, path in enumerate(databases)],
-                "",
-                translate("stage_hint"),
-            )
+            stage_lines = [translate("stage_found").format(count=len(databases))]
+            if selection_notice:
+                stage_lines.extend(selection_notice)
+            screen.show(*stage_lines)
             try:
                 selected = choose_from_list(
-                    "Выберите базу данных:",
+                    translate("stage_choose"),
                     [str(path) for path in databases],
                     initial=0,
                     on_eof="cancel",
@@ -1381,18 +1388,20 @@ def _run_application() -> int:
                 return 0
             db_path = databases[selected]
 
-            # 1a. If the selected live profile DB is in use, return to choice.
+            # 1a. Check qBittorrent only for the live profile database.
+            # An application-folder copy is independent and may be cleaned
+            # while qBittorrent itself is running.
             if is_qbittorrent_profile_database(db_path):
                 try:
                     running = qbittorrent_is_running()
                 except RuntimeError:
-                    screen.show(translate("qbittorrent_check_failed"))
+                    selection_notice = [translate("qbittorrent_check_failed")]
                     continue
                 if running:
-                    screen.show(
+                    selection_notice = [
                         translate("stage_qb_running"),
                         translate("stage_qb_close"),
-                    )
+                    ]
                     continue
             break
 
@@ -1425,7 +1434,7 @@ def _run_application() -> int:
                 ),
                 translate("stage_space_retry"),
             )
-            if not wait_for_enter_or_escape("Enter — повторить проверку; ESC — выход: "):
+            if not wait_for_enter_or_escape(translate("stage_space_input")):
                 screen.finish(translate("stage_space_cancelled"))
                 return 0
 
