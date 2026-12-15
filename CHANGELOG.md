@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0.15]
+
+### Changed
+
+- qBittorrent process checks apply only to the live profile database; a standalone database beside the executable can be cleaned while qBittorrent is running.
+- When the live profile database is active, the warning remains visible above the database selector so the user can choose again after closing qBittorrent.
+- Disk-space preflight now includes the database and WAL footprint, space for the backup and VACUUM work file, and a safety margin.
+- When space is insufficient, the program stays on stage 2 and waits for Enter to recheck or Esc to exit; it does not create a backup until the check passes.
+- The text-input fallback shows a visible prompt, while the interactive path reads Enter/Esc without echoing input.
+
+
 ## [0.5.0.14]
 
 ### Changed
