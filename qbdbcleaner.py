@@ -650,9 +650,9 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
                 import msvcrt
                 while True:
                     key = msvcrt.getwch()
-                    if key in ("\\r", "\\n"):
+                    if key in ("\r", "\n"):
                         return True
-                    if key in ("\\x1b", "\\x03"):
+                    if key in ("\x1b", "\x03"):
                         return False
             except (ImportError, OSError):
                 pass
@@ -666,9 +666,9 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
                     tty.setraw(fd)
                     while True:
                         key = sys.stdin.read(1)
-                        if key in ("\\r", "\\n"):
+                        if key in ("\r", "\n"):
                             return True
-                        if key in ("\\x1b", "\\x03"):
+                        if key in ("\x1b", "\x03"):
                             return False
                 finally:
                     termios.tcsetattr(fd, termios.TCSADRAIN, old)
@@ -679,14 +679,14 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
     while True:
         try:
             if fallback_tty:
-                sys.stdout.write("\\x1b[?25h")
+                sys.stdout.write("\x1b[?25h")
                 sys.stdout.flush()
             answer = input(prompt).strip().lower()
         except (EOFError, KeyboardInterrupt):
             return False
         finally:
             if fallback_tty:
-                sys.stdout.write("\\x1b[?25l")
+                sys.stdout.write("\x1b[?25l")
                 sys.stdout.flush()
         if not answer:
             return True
