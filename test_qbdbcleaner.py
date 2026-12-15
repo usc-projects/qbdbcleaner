@@ -946,26 +946,26 @@ class WaitForSpaceActionTest(unittest.TestCase):
         self.q = load_module()
 
     def test_windows_enter_requests_recheck(self):
-        fake = FakeMsvcrt(["\\r"])
+        fake = FakeMsvcrt(["\r"])
         class TtyInput(io.StringIO):
             def isatty(self):
                 return True
-        with mock.patch("sys.platform", "win32"), \\
-             mock.patch("sys.stdin", TtyInput()), \\
-             mock.patch("sys.stdout", FakeStdout()), \\
-             mock.patch.dict(sys.modules, {"msvcrt": fake}):
-            self.assertTrue(self.q.wait_for_enter_or_escape("retry: "))
+        with mock.patch("sys.platform", "win32"):
+            with mock.patch("sys.stdin", TtyInput()):
+                with mock.patch("sys.stdout", FakeStdout()):
+                    with mock.patch.dict(sys.modules, {"msvcrt": fake}):
+                        self.assertTrue(self.q.wait_for_enter_or_escape("retry: "))
 
     def test_windows_escape_requests_exit(self):
-        fake = FakeMsvcrt(["\\x1b"])
+        fake = FakeMsvcrt(["\x1b"])
         class TtyInput(io.StringIO):
             def isatty(self):
                 return True
-        with mock.patch("sys.platform", "win32"), \\
-             mock.patch("sys.stdin", TtyInput()), \\
-             mock.patch("sys.stdout", FakeStdout()), \\
-             mock.patch.dict(sys.modules, {"msvcrt": fake}):
-            self.assertFalse(self.q.wait_for_enter_or_escape("retry: "))
+        with mock.patch("sys.platform", "win32"):
+            with mock.patch("sys.stdin", TtyInput()):
+                with mock.patch("sys.stdout", FakeStdout()):
+                    with mock.patch.dict(sys.modules, {"msvcrt": fake}):
+                        self.assertFalse(self.q.wait_for_enter_or_escape("retry: "))
 
     def test_text_fallback_enter_requests_recheck(self):
         with mock.patch("sys.stdin.isatty", return_value=False), \
