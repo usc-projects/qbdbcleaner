@@ -19,6 +19,7 @@ from pathlib import Path
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
+LOCK_REGION_OFFSET = 256
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
@@ -638,9 +639,7 @@ def lock_path() -> Path:
 
 def _read_lock_pid(handle) -> int | None:
     try:
-        # Byte zero is reserved for the Windows byte-range lock. Keep the
-        # diagnostic PID outside that locked byte so it remains readable.
-        handle.seek(1)
+        handle.seek(0)
         value = handle.read(64).decode("ascii", errors="ignore").strip()
         pid = int(value)
         return pid if pid > 0 else None
@@ -666,11 +665,13 @@ def acquire_instance_lock() -> None:
     handle = os.fdopen(descriptor, "r+b", buffering=0)
 
     try:
-        handle.seek(0)
         if sys.platform == "win32":
             import msvcrt
 
             try:
+                # Keep the PID as plain text at the start of the file. The
+                # lock region is reserved beyond the record's normal length.
+                handle.seek(LOCK_REGION_OFFSET)
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError as exc:
                 raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
@@ -692,8 +693,7 @@ def acquire_instance_lock() -> None:
                     raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
                 raise
 
-        # Reserve byte zero for Windows msvcrt.locking; write the PID after it.
-        handle.seek(1)
+        handle.seek(0)
         handle.write(f"{os.getpid()}\n".encode("ascii"))
         handle.truncate()
         handle.flush()
@@ -713,10 +713,10 @@ def release_instance_lock() -> None:
         return
 
     try:
-        handle.seek(0)
         if sys.platform == "win32":
             import msvcrt
 
+            handle.seek(LOCK_REGION_OFFSET)
             msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
         else:
             import fcntl
