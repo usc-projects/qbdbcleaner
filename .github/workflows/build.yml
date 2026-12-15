@@ -1,65 +1,113 @@
-name: Release pipeline
+name: CI and Release
 
 on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
-    inputs:
-      action:
-        description: "Run the full release or one platform independently"
-        type: choice
-        required: true
-        default: all
-        options:
-          - all
-          - check
-          - release-linux-x64
-          - release-windows-x64
-          - release-windows-arm64
-          - release-macos-x64
-          - release-macos-arm64
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    if: ${{ inputs.action == 'check' || inputs.action == 'all' || startsWith(inputs.action, 'release-') }}
-    name: Check source
-    runs-on: ubuntu-24.04
+  test:
+    name: Test and build check (\${{ matrix.os }})
+    runs-on: \${{ matrix.os }}
+    env:
+      PYTHONIOENCODING: utf-8
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - windows-2025
+          - macos-15
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
-      - name: Compile Python source
-        run: python -m py_compile qbdbcleaner.py
-      - name: Parse Python source
-        run: python -c "import ast, pathlib; ast.parse(pathlib.Path('qbdbcleaner.py').read_text(encoding='utf-8'))"
+          python-version: "3.14"
+
+      - name: Install Poetry
+        run: python -m pip install --upgrade pip poetry
+
+      - name: Validate project metadata
+        run: poetry check
+
+      - name: Install project and build dependencies
+        run: poetry install --no-interaction
+
+      - name: Compile application and tests
+        run: poetry run python -m py_compile qbdbcleaner.py test_qbdbcleaner.py
+
+      - name: Run unit tests
+        run: poetry run python -m unittest -v
+
+      - name: Build onefile smoke test (Windows)
+        if: runner.os == 'Windows'
+        run: poetry run python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
+
+      - name: Build onefile smoke test (Linux and macOS)
+        if: runner.os != 'Windows'
+        run: poetry run python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
 
   prepare-release:
-    needs: check
-    if: ${{ always() && needs.check.result == 'success' && (inputs.action == 'all' || startsWith(inputs.action, 'release-')) }}
-    name: Prepare GitHub Release
+    name: Prepare versioned release
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      release_notes: ${{ steps.changelog.outputs.release_notes }}
+      tag: \${{ steps.version.outputs.tag }}
+      version: \${{ steps.version.outputs.version }}
+      release_notes: \${{ steps.changelog.outputs.release_notes }}
+
     steps:
-      - uses: actions/checkout@v7
-      - name: Read application version
+      - name: Check out tagged source
+        uses: actions/checkout@v7
+
+      - name: Validate tag and version files
         id: version
         shell: bash
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
-            echo "::error::VERSION must contain exactly four numeric components; got '$VERSION'."
+          TAG="$GITHUB_REF_NAME"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION must use MAJOR.MINOR.REVISION.BUILD (four numeric components)."
             exit 1
           fi
-          RELEASE_TAG="v$VERSION"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-          echo "Release tag: $RELEASE_TAG"
+          if [[ "$TAG" != "v$VERSION" ]]; then
+            echo "::error::Tag $TAG does not match VERSION $VERSION."
+            exit 1
+          fi
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          version = Path("VERSION").read_text(encoding="utf-8").strip()
+          project_version = ".".join(version.split(".")[:3])
+          metadata = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          configured = metadata["project"]["version"]
+          if configured != project_version:
+              raise SystemExit(
+                  f"pyproject.toml version {configured} must match {project_version}."
+              )
+          source = Path("qbdbcleaner.py").read_text(encoding="utf-8")
+          if f'APP_VERSION = "{version}"' not in source:
+              raise SystemExit("APP_VERSION in qbdbcleaner.py does not match VERSION.")
+          PY
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Extract release notes from CHANGELOG.md
         id: changelog
         shell: bash
@@ -69,56 +117,43 @@ jobs:
           import re
           import uuid
           from pathlib import Path
-
           version = Path("VERSION").read_text(encoding="utf-8").strip()
           changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
           heading = f"## [{version}]"
           lines = changelog.splitlines()
-
           try:
               start = lines.index(heading) + 1
           except ValueError:
-              raise SystemExit(
-                  f"::error::CHANGELOG.md has no section matching VERSION {version}."
-              )
-
+              raise SystemExit(f"CHANGELOG.md has no section for {version}.")
           end = next(
               (i for i in range(start, len(lines)) if lines[i].startswith("## [")),
               len(lines),
           )
           notes = "\n".join(lines[start:end]).strip()
           if not notes or not re.search(r"^[-*]\s+\S", notes, re.MULTILINE):
-              raise SystemExit(
-                  f"::error::CHANGELOG.md section {heading} is empty or has no change entries."
-              )
-
+              raise SystemExit(f"CHANGELOG.md section {version} is empty.")
           delimiter = "CHANGELOG_" + uuid.uuid4().hex
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"release_notes<<{delimiter}\n{notes}\n{delimiter}\n")
-          print(f"Extracted release notes for {version}.")
           PY
-      - name: Create release if missing
+
+      - name: Create or update GitHub Release
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          RELEASE_NOTES: ${{ steps.changelog.outputs.release_notes }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: \${{ steps.version.outputs.version }}
+          RELEASE_NOTES: \${{ steps.changelog.outputs.release_notes }}
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists."
+            gh release edit "$RELEASE_TAG" --title "qbdbcleaner v$RELEASE_VERSION" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "qbdbcleaner v$VERSION" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "qbdbcleaner v$RELEASE_VERSION" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
           fi
-          gh release edit "$RELEASE_TAG" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
-          for legacy_asset in qbdbcleaner qbdbcleaner.exe; do
-            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[].name" | grep -Fxq "$legacy_asset"; then
-              gh release delete-asset "$RELEASE_TAG" "$legacy_asset" --yes --repo "$GITHUB_REPOSITORY"
-            fi
-          done
 
   release-linux-x64:
-    needs: [check, prepare-release]
-    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-linux-x64') }}
-    name: Build and publish Linux x64
+    name: Build Linux x64 package
+    needs: prepare-release
+    if: needs.prepare-release.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -126,27 +161,29 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
+          python-version: "3.14"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip nuitka send2trash
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
+        shell: bash
+        env:
+          VERSION: \${{ needs.prepare-release.outputs.version }}
         run: |
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          PACKAGE="qbdbcleaner-v${VERSION}-linux-x64.zip"
+          PACKAGE="qbdbcleaner-v\${VERSION}-linux-x64.zip"
           zip -j "$PACKAGE" qbdbcleaner
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
 
   release-windows-x64:
-    needs: [check, prepare-release]
-    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-windows-x64') }}
-    name: Build and publish Windows x64
+    name: Build Windows x64 package
+    needs: prepare-release
+    if: needs.prepare-release.result == 'success'
     runs-on: windows-2025
     permissions:
       contents: write
@@ -154,28 +191,29 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
+          python-version: "3.14"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip nuitka send2trash
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
       - name: Package executable
         shell: pwsh
+        env:
+          VERSION: \${{ needs.prepare-release.outputs.version }}
         run: |
-          $version = (Get-Content VERSION -Raw).Trim()
-          $package = "qbdbcleaner-v$version-win-x64.zip"
+          $package = "qbdbcleaner-v$env:VERSION-win-x64.zip"
           Compress-Archive -Path qbdbcleaner.exe -DestinationPath $package -Force
           "PACKAGE=$package" >> $env:GITHUB_ENV
       - name: Publish package
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$env:RELEASE_TAG" "$env:PACKAGE" --clobber --repo "$env:GITHUB_REPOSITORY"
 
   release-windows-arm64:
-    needs: [check, prepare-release]
-    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-windows-arm64') }}
-    name: Build and publish Windows ARM64
+    name: Build Windows ARM64 package
+    needs: prepare-release
+    if: needs.prepare-release.result == 'success'
     runs-on: windows-11-arm
     permissions:
       contents: write
@@ -183,28 +221,29 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
+          python-version: "3.14"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip nuitka send2trash
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
       - name: Package executable
         shell: pwsh
+        env:
+          VERSION: \${{ needs.prepare-release.outputs.version }}
         run: |
-          $version = (Get-Content VERSION -Raw).Trim()
-          $package = "qbdbcleaner-v$version-win-arm64.zip"
+          $package = "qbdbcleaner-v$env:VERSION-win-arm64.zip"
           Compress-Archive -Path qbdbcleaner.exe -DestinationPath $package -Force
           "PACKAGE=$package" >> $env:GITHUB_ENV
       - name: Publish package
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$env:RELEASE_TAG" "$env:PACKAGE" --clobber --repo "$env:GITHUB_REPOSITORY"
 
   release-macos-x64:
-    needs: [check, prepare-release]
-    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-macos-x64') }}
-    name: Build and publish macOS x64
+    name: Build macOS x64 package
+    needs: prepare-release
+    if: needs.prepare-release.result == 'success'
     runs-on: macos-15-intel
     permissions:
       contents: write
@@ -212,27 +251,29 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
+          python-version: "3.14"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip nuitka send2trash
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
+        shell: bash
+        env:
+          VERSION: \${{ needs.prepare-release.outputs.version }}
         run: |
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          PACKAGE="qbdbcleaner-v${VERSION}-mac-x64.zip"
+          PACKAGE="qbdbcleaner-v\${VERSION}-mac-x64.zip"
           zip -j "$PACKAGE" qbdbcleaner
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
 
   release-macos-arm64:
-    needs: [check, prepare-release]
-    if: ${{ always() && needs.check.result == 'success' && needs.prepare-release.result == 'success' && (inputs.action == 'all' || inputs.action == 'release-macos-arm64') }}
-    name: Build and publish macOS ARM64
+    name: Build macOS ARM64 package
+    needs: prepare-release
+    if: needs.prepare-release.result == 'success'
     runs-on: macos-15
     permissions:
       contents: write
@@ -240,19 +281,21 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
-      - name: Install Nuitka
-        run: python -m pip install nuitka
+          python-version: "3.14"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip nuitka send2trash
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
+        shell: bash
+        env:
+          VERSION: \${{ needs.prepare-release.outputs.version }}
         run: |
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          PACKAGE="qbdbcleaner-v${VERSION}-mac-arm64.zip"
+          PACKAGE="qbdbcleaner-v\${VERSION}-mac-arm64.zip"
           zip -j "$PACKAGE" qbdbcleaner
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ needs.prepare-release.outputs.tag }}
         run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
