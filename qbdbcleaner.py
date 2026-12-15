@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -637,7 +638,9 @@ def lock_path() -> Path:
 
 def _read_lock_pid(handle) -> int | None:
     try:
-        handle.seek(0)
+        # Byte zero is reserved for the Windows byte-range lock. Keep the
+        # diagnostic PID outside that locked byte so it remains readable.
+        handle.seek(1)
         value = handle.read(64).decode("ascii", errors="ignore").strip()
         pid = int(value)
         return pid if pid > 0 else None
@@ -679,11 +682,18 @@ def acquire_instance_lock() -> None:
             except BlockingIOError as exc:
                 raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
             except OSError as exc:
-                if exc.errno in (11, 13, 35):
+                lock_contention_codes = {
+                    errno.EACCES,
+                    errno.EAGAIN,
+                    errno.EWOULDBLOCK,
+                    getattr(errno, "EDEADLK", errno.EAGAIN),
+                }
+                if exc.errno in lock_contention_codes:
                     raise InstanceAlreadyRunning(_read_lock_pid(handle)) from exc
                 raise
 
-        handle.seek(0)
+        # Reserve byte zero for Windows msvcrt.locking; write the PID after it.
+        handle.seek(1)
         handle.write(f"{os.getpid()}\n".encode("ascii"))
         handle.truncate()
         handle.flush()
