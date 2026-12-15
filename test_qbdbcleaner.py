@@ -43,7 +43,7 @@ class MenuRenderingTest(unittest.TestCase):
         self.assertIn("  3. Three", lines[3])
         self.assertEqual(lines[4], "")
         self.assertIn(
-            "Use arrow keys to move, Enter to confirm, Esc to cancel.",
+            "Use arrow keys to move, Enter to confirm, Esc to exit.",
             lines[5],
         )
 
