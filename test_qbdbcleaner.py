@@ -41,9 +41,10 @@ class MenuRenderingTest(unittest.TestCase):
         self.assertIn("  1. One", lines[1])
         self.assertIn("> 2. Two", lines[2])
         self.assertIn("  3. Three", lines[3])
+        self.assertEqual(lines[4], "")
         self.assertIn(
             "Use arrow keys to move, Enter to confirm, Esc to cancel.",
-            lines[4],
+            lines[5],
         )
 
     def test_menu_lines_without_current_has_no_marker(self):
@@ -134,6 +135,13 @@ class SelectLanguageTest(unittest.TestCase):
     def test_empty_input_defaults_to_english(self):
         set_input([""])
         self.assertEqual(self.q.select_language(), "en")
+
+    def test_escape_cancels_language_selection(self):
+        with mock.patch.object(
+            self.q, "choose_from_list", side_effect=self.q.SelectionCancelled
+        ):
+            with self.assertRaises(self.q.SelectionCancelled):
+                self.q.select_language()
 
     def test_code_input_saves_config(self):
         set_input(["ru"])
@@ -238,6 +246,11 @@ class LanguageOptionsTest(unittest.TestCase):
             "Choose language:", options, initial=0, aliases=aliases, numbered=False
         )
         self.assertEqual(idx, 8)
+
+
+class FakeStdout(io.StringIO):
+    def isatty(self):
+        return True
 
 
 class FakeStdin:
@@ -396,6 +409,8 @@ class WindowsBackendTest(unittest.TestCase):
         fake = FakeMsvcrt(["\xe0", "P", "\r"])
         _, _, out = self.run_windows(fake, options=["A", "B"])
         self.assertEqual(out.count("\x1b[s"), 1)
+        self.assertIn("\x1b[?25l", out)
+        self.assertIn("\x1b[?25h", out)
         self.assertEqual(out.count("\x1b[u"), 2)
         self.assertNotIn("\x1b[2K", out)
         self.assertNotIn("\x1b[2J", out)
@@ -520,6 +535,47 @@ class InputSelectionNumberedTest(unittest.TestCase):
             )
         self.assertEqual(idx, 0)
         self.assertNotIn("1. A", out.getvalue())
+
+
+class DatabaseDiscoveryTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_windows_profile_path_uses_local_app_data(self):
+        with mock.patch("sys.platform", "win32"), \
+             mock.patch.dict("os.environ", {"LOCALAPPDATA": "C:/Users/Test/AppData/Local"}):
+            path = self.q.qbittorrent_profile_database_path()
+        self.assertEqual(
+            path,
+            Path("C:/Users/Test/AppData/Local/qBittorrent/BT_backup/torrents.db"),
+        )
+
+    def test_linux_profile_path_honors_xdg_data_home(self):
+        with mock.patch("sys.platform", "linux"), \
+             mock.patch.dict("os.environ", {"XDG_DATA_HOME": "/tmp/test-data"}):
+            path = self.q.qbittorrent_profile_database_path()
+        self.assertEqual(
+            path,
+            Path("/tmp/test-data/qBittorrent/BT_backup/torrents.db"),
+        )
+
+    def test_find_databases_keeps_application_copy_first(self):
+        app_db = Path("app") / "torrents.db"
+        profile_db = Path("profile") / "torrents.db"
+        with mock.patch.object(self.q, "app_folder", return_value=app_db.parent), \
+             mock.patch.object(self.q, "qbittorrent_profile_database_path", return_value=profile_db), \
+             mock.patch.object(Path, "is_file", side_effect=lambda p: p in (app_db, profile_db)):
+            self.assertEqual(
+                self.q.find_databases(),
+                [app_db.resolve(), profile_db.resolve()],
+            )
+
+    def test_find_databases_returns_empty_when_no_candidate_exists(self):
+        app_db = Path("app") / "torrents.db"
+        with mock.patch.object(self.q, "app_folder", return_value=app_db.parent), \
+             mock.patch.object(self.q, "qbittorrent_profile_database_path", return_value=None), \
+             mock.patch.object(Path, "is_file", return_value=False):
+            self.assertEqual(self.q.find_databases(), [])
 
 
 class QbittorrentIsRunningTest(unittest.TestCase):
@@ -649,35 +705,98 @@ class MainQbittorrentTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
 
-    def test_runtime_error_blocks_database_search(self):
+    def test_escape_exits_without_searching_or_checking_process(self):
+        with mock.patch.object(
+            self.q, "select_language", side_effect=self.q.SelectionCancelled
+        ), mock.patch.object(self.q, "find_databases") as find_dbs, \
+             mock.patch.object(self.q, "qbittorrent_is_running") as process_check:
+            self.assertEqual(self.q.main(), 0)
+        find_dbs.assert_not_called()
+        process_check.assert_not_called()
+
+    def test_no_database_is_reported_before_process_check(self):
         out = io.StringIO()
-        with mock.patch.object(self.q, "select_language", lambda: "en"), \
-             mock.patch.object(
-                 self.q, "qbittorrent_is_running", side_effect=RuntimeError
-             ), \
-             mock.patch.object(self.q, "find_database") as find_db, \
+        with mock.patch.object(self.q, "select_language", return_value="en"), \
+             mock.patch.object(self.q, "find_databases", return_value=[]), \
+             mock.patch.object(self.q, "qbittorrent_is_running") as process_check, \
              mock.patch("sys.stdout", out):
             rc = self.q.main()
         self.assertEqual(rc, 1)
-        find_db.assert_not_called()
+        self.assertIn("Database not found.", out.getvalue())
+        process_check.assert_not_called()
+
+    def test_application_folder_copy_can_be_cleaned_while_qbittorrent_runs(self):
+        db_path = Path("app-folder") / "torrents.db"
+        out = io.StringIO()
+        with mock.patch.object(self.q, "select_language", return_value="en"), \
+             mock.patch.object(self.q, "find_databases", return_value=[db_path]), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
+             mock.patch.object(self.q, "qbittorrent_is_running") as process_check, \
+             mock.patch.object(self.q, "database_needs_clean", return_value=False), \
+             mock.patch.object(self.q, "clean_database") as clean, \
+             mock.patch("sys.stdout", out):
+            rc = self.q.main()
+        self.assertEqual(rc, 0)
+        process_check.assert_not_called()
+        clean.assert_called_once_with(db_path)
+        self.assertIn("Clean complete.", out.getvalue())
+
+    def test_profile_database_is_blocked_while_qbittorrent_runs(self):
+        db_path = Path("profile") / "torrents.db"
+        out = io.StringIO()
+        with mock.patch.object(self.q, "select_language", return_value="en"), \
+             mock.patch.object(self.q, "find_databases", return_value=[db_path]), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=True), \
+             mock.patch.object(self.q, "qbittorrent_is_running", return_value=True) as process_check, \
+             mock.patch.object(self.q, "database_needs_clean") as needs_clean, \
+             mock.patch("sys.stdout", out):
+            rc = self.q.main()
+        self.assertEqual(rc, 1)
+        process_check.assert_called_once_with()
+        needs_clean.assert_not_called()
+        self.assertIn("qBittorrent is running.", out.getvalue())
+
+    def test_profile_database_fails_closed_when_process_check_fails(self):
+        db_path = Path("profile") / "torrents.db"
+        out = io.StringIO()
+        with mock.patch.object(self.q, "select_language", return_value="en"), \
+             mock.patch.object(self.q, "find_databases", return_value=[db_path]), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=True), \
+             mock.patch.object(self.q, "qbittorrent_is_running", side_effect=RuntimeError), \
+             mock.patch.object(self.q, "database_needs_clean") as needs_clean, \
+             mock.patch("sys.stdout", out):
+            rc = self.q.main()
+        self.assertEqual(rc, 1)
+        needs_clean.assert_not_called()
         self.assertIn(
             "Unable to determine whether qBittorrent is running.",
             out.getvalue(),
         )
 
-    def test_running_qbittorrent_stops_before_database(self):
-        out = io.StringIO()
-        with mock.patch.object(self.q, "select_language", lambda: "en"), \
-             mock.patch.object(self.q, "qbittorrent_is_running", return_value=True), \
-             mock.patch.object(self.q, "find_database") as find_db, \
-             mock.patch("sys.stdout", out):
-            rc = self.q.main()
-        self.assertEqual(rc, 1)
-        find_db.assert_not_called()
-        self.assertIn(
-            "qBittorrent is running. Close it and try again.",
-            out.getvalue(),
-        )
+    def test_multiple_databases_uses_selected_database(self):
+        first = Path("app-folder") / "torrents.db"
+        second = Path("profile") / "torrents.db"
+        with mock.patch.object(self.q, "choose_from_list", return_value=1) as choose:
+            selected = self.q.select_database([first, second])
+        self.assertEqual(selected, second)
+        choose.assert_called_once()
+        self.assertEqual(choose.call_args.args[1], [
+            f"Application folder: {first}",
+            f"qBittorrent profile: {second}",
+        ])
+
+    def test_multiple_database_selection_can_be_cancelled(self):
+        with mock.patch.object(
+            self.q, "choose_from_list", side_effect=self.q.SelectionCancelled
+        ):
+            self.assertIsNone(
+                self.q.select_database([
+                    Path("app-folder") / "torrents.db",
+                    Path("profile") / "torrents.db",
+                ])
+            )
+
+
 
 
 class TranslateFallbackTest(unittest.TestCase):
@@ -830,6 +949,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
         fake_stdin.isatty.return_value = True
         with mock.patch("sys.stdin", fake_stdin), \
              mock.patch("sys.platform", "linux"), \
+             mock.patch("sys.stdout", FakeStdout()), \
              mock.patch.object(self.q, "_arrow_keys_available", return_value=True), \
              mock.patch.object(self.q, "_arrow_selection") as sel:
             sel.return_value = 0
@@ -844,6 +964,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
         fake_stdin.isatty.return_value = True
         with mock.patch("sys.stdin", fake_stdin), \
              mock.patch("sys.platform", "win32"), \
+             mock.patch("sys.stdout", FakeStdout()), \
              mock.patch.object(self.q, "_arrow_selection_windows") as win:
             win.return_value = 0
             idx = self.q.choose_from_list(

@@ -4,6 +4,15 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
+## [0.5.0.12]
+
+### Fixed
+
+- Pressing Esc in the language menu now exits immediately instead of selecting English and continuing startup.
+- The interactive menu hides the blinking caret while active and separates the keyboard instructions from the options with a blank line. Cursor navigation is used only when both input and output are terminals.
+- Database discovery checks the application folder first and then the default qBittorrent user-profile location. If both are found, the user chooses which database to clean.
+- qBittorrent process detection is applied only when the selected database is the live profile database. A standalone database beside the cleaner can be compacted while qBittorrent is running.
+
 ## [0.5.0.11]
 
 ### Fixed

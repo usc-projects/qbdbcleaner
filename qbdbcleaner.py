@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sqlite3
 import sys
@@ -311,12 +312,96 @@ def app_folder() -> Path:
     return Path(__file__).resolve().parent
 
 
-def find_database() -> Path | None:
-    folder = app_folder()
-    candidate = folder / DB_NAME
-    if candidate.is_file():
-        return candidate
+def qbittorrent_profile_database_path() -> Path | None:
+    """Return qBittorrent's default per-user resume database location."""
+    home = Path.home()
+    if sys.platform == "win32":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        base = Path(local_app_data) if local_app_data else home / "AppData" / "Local"
+        return base / "qBittorrent" / "BT_backup" / DB_NAME
+    if sys.platform == "darwin":
+        return (
+            home / "Library" / "Application Support"
+            / "qBittorrent" / "BT_backup" / DB_NAME
+        )
+    if sys.platform.startswith("linux"):
+        data_home = os.environ.get("XDG_DATA_HOME")
+        base = (
+            Path(data_home)
+            if data_home and Path(data_home).is_absolute()
+            else home / ".local" / "share"
+        )
+        return base / "qBittorrent" / "BT_backup" / DB_NAME
     return None
+
+
+def find_databases() -> list[Path]:
+    """Find known databases: beside the app first, then in the user profile."""
+    candidates = [app_folder() / DB_NAME]
+    profile_path = qbittorrent_profile_database_path()
+    if profile_path is not None:
+        candidates.append(profile_path)
+
+    found = []
+    seen = set()
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                resolved = candidate.resolve()
+                if resolved not in seen:
+                    found.append(resolved)
+                    seen.add(resolved)
+        except OSError:
+            continue
+    return found
+
+
+def find_database() -> Path | None:
+    """Backward-compatible helper returning the first discovered database."""
+    databases = find_databases()
+    return databases[0] if databases else None
+
+
+def is_qbittorrent_profile_database(db_path: Path) -> bool:
+    """Whether this path is the qBittorrent-managed per-user database."""
+    profile_path = qbittorrent_profile_database_path()
+    if profile_path is None:
+        return False
+    try:
+        return db_path.resolve() == profile_path.resolve()
+    except OSError:
+        return False
+
+
+def select_database(databases: list[Path]) -> Path | None:
+    """Return the only database or ask the user to choose among several."""
+    if not databases:
+        return None
+    if len(databases) == 1:
+        return databases[0]
+
+    app_path = (app_folder() / DB_NAME).resolve()
+    options = []
+    for path in databases:
+        try:
+            is_app_database = path.resolve() == app_path
+        except OSError:
+            is_app_database = path == app_path
+        location = "Application folder" if is_app_database else "qBittorrent profile"
+        options.append(f"{location}: {path}")
+
+    print("Multiple databases found. Select the one to clean:")
+    try:
+        index = choose_from_list(
+            "Database:",
+            options,
+            initial=0,
+            on_eof="cancel",
+            numbered=True,
+        )
+    except SelectionCancelled:
+        return None
+    return databases[index]
 
 
 def qbittorrent_is_running() -> bool:
@@ -525,6 +610,7 @@ def _menu_lines(
             lines.append(f"{marker} {i}. {opt}")
         else:
             lines.append(f"{marker} {opt}")
+    lines.append("")
     lines.append("Use arrow keys to move, Enter to confirm, Esc to cancel.")
     return lines
 
@@ -577,8 +663,14 @@ def _menu_render_width() -> int:
 
 
 def _save_menu_origin() -> None:
-    """Save the menu's top-left cursor position for in-place redraws."""
-    sys.stdout.write("\r\x1b[s")
+    """Hide the caret and save the menu's top-left cursor position."""
+    sys.stdout.write("\x1b[?25l\r\x1b[s")
+    sys.stdout.flush()
+
+
+def _show_menu_cursor() -> None:
+    """Restore the terminal caret after interactive menu selection."""
+    sys.stdout.write("\x1b[?25h")
     sys.stdout.flush()
 
 
@@ -650,8 +742,10 @@ def _arrow_selection(
             elif ch == "\x03":
                 raise SelectionCancelled()
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
-
+        try:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        finally:
+            _show_menu_cursor()
 
 
 def _enable_windows_vt():
@@ -733,8 +827,10 @@ def _arrow_selection_windows(
                     index = (index + 1) % len(options)
                     redraw()
     finally:
-        vt_restore()
-
+        try:
+            vt_restore()
+        finally:
+            _show_menu_cursor()
 
 
 def _input_selection(
@@ -800,7 +896,7 @@ def choose_from_list(
     Otherwise falls back to a numbered text menu; on_eof controls
     EOF/empty behavior ("default" -> return initial, "cancel" -> raise).
     """
-    if sys.stdin.isatty():
+    if sys.stdin.isatty() and sys.stdout.isatty():
         try:
             if sys.platform == "win32":
                 return _arrow_selection_windows(title, options, initial, numbered)
@@ -902,17 +998,14 @@ def select_language() -> str:
             if current_code in aliases_for_language:
                 aliases_for_language.append(legacy_code)
                 break
-    try:
-        index = choose_from_list(
-            "Choose language (press Enter for English):",
-            options,
-            initial=0,
-            on_eof="default",
-            aliases=aliases,
-            numbered=False,
-        )
-    except SelectionCancelled:
-        index = 0
+    index = choose_from_list(
+        "Choose language (press Enter for English):",
+        options,
+        initial=0,
+        on_eof="default",
+        aliases=aliases,
+        numbered=False,
+    )
     lang = LANGUAGE_CHOICES[index][0]
     _ACTIVE_LANGUAGE = lang
     config["language"] = lang
@@ -929,20 +1022,31 @@ def translate(key: str) -> str:
 
 
 def main() -> int:
-    select_language()
-
     try:
-        if qbittorrent_is_running():
-            print(translate("qbittorrent_running"))
-            return 1
-    except RuntimeError:
-        print(translate("qbittorrent_check_failed"))
-        return 1
+        select_language()
+    except SelectionCancelled:
+        # Escape means leave the program; do not select a default language.
+        return 0
 
-    db_path = find_database()
-    if db_path is None:
+    databases = find_databases()
+    if not databases:
         print(translate("database_not_found"))
         return 1
+
+    db_path = select_database(databases)
+    if db_path is None:
+        return 0
+
+    # Only the live qBittorrent profile database is protected by the process
+    # check. A standalone database beside this utility is an independent copy.
+    if is_qbittorrent_profile_database(db_path):
+        try:
+            if qbittorrent_is_running():
+                print(translate("qbittorrent_running"))
+                return 1
+        except RuntimeError:
+            print(translate("qbittorrent_check_failed"))
+            return 1
 
     if not database_needs_clean(db_path):
         try:
@@ -980,6 +1084,8 @@ def main() -> int:
 
     print(translate("clean_complete"))
     return 0
+
+
 
 
 if __name__ == "__main__":
