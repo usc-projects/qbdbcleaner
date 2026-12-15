@@ -506,13 +506,14 @@ class PosixBackendTest(unittest.TestCase):
         set_input(["1"])
         with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
             with mock.patch("sys.stdin", fake_stdin):
-                with mock.patch("sys.platform", "linux"):
-                    with mock.patch.object(
-                        self.q, "_arrow_keys_available", return_value=True
-                    ):
-                        idx = self.q.choose_from_list(
-                            "Pick:", ["A", "B"], initial=0
-                        )
+                with mock.patch("sys.stdout", FakeStdout()):
+                    with mock.patch("sys.platform", "linux"):
+                        with mock.patch.object(
+                            self.q, "_arrow_keys_available", return_value=True
+                        ):
+                            idx = self.q.choose_from_list(
+                                "Pick:", ["A", "B"], initial=0
+                            )
         self.assertEqual(idx, 0)
         termios.tcgetattr.assert_called_once_with(0)
 
@@ -567,7 +568,7 @@ class DatabaseDiscoveryTest(unittest.TestCase):
         profile_db = Path("profile") / "torrents.db"
         with mock.patch.object(self.q, "app_folder", return_value=app_db.parent), \
              mock.patch.object(self.q, "qbittorrent_profile_database_path", return_value=profile_db), \
-             mock.patch.object(Path, "is_file", side_effect=lambda p: p in (app_db, profile_db)):
+             mock.patch.object(Path, "is_file", side_effect=[True, True]):
             self.assertEqual(
                 self.q.find_databases(),
                 [app_db.resolve(), profile_db.resolve()],
