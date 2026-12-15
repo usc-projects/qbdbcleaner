@@ -670,19 +670,26 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
                             return False
                 finally:
                     termios.tcsetattr(fd, termios.TCSADRAIN, old)
-            except (ImportError, OSError, ValueError, termios.error if "termios" in locals() else OSError):
+            except (ImportError, OSError, ValueError):
                 pass
 
+    fallback_tty = bool(sys.stdin.isatty() and sys.stdout.isatty())
     while True:
         try:
+            if fallback_tty:
+                sys.stdout.write("\\x1b[?25h")
+                sys.stdout.flush()
             answer = input(prompt).strip().lower()
         except (EOFError, KeyboardInterrupt):
             return False
+        finally:
+            if fallback_tty:
+                sys.stdout.write("\\x1b[?25l")
+                sys.stdout.flush()
         if not answer:
             return True
         if answer in ("esc", "escape", "q", "quit"):
             return False
-        print(prompt)
 
 
 # --- configuration and localization ---
