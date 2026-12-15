@@ -1395,13 +1395,16 @@ def _run_application() -> int:
         # 1. Explicit choice is mandatory even for one discovered database.
         selection_notice = None
         while True:
-            stage_lines = [translate("stage_found").format(count=len(databases)), ""]
+            menu_title_lines = [translate("stage_found").format(count=len(databases))]
             if selection_notice:
-                stage_lines.extend(selection_notice)
-            screen.show(*stage_lines)
+                menu_title_lines.extend(selection_notice)
+            menu_title_lines.extend(["", translate("stage_choose")])
+            # Clear the previous stage; the count, any warning, and the menu
+            # title are rendered together so text fallback cannot erase context.
+            screen.show()
             try:
                 selected = choose_from_list(
-                    translate("stage_choose"),
+                    "\\n".join(menu_title_lines),
                     [str(path) for path in databases],
                     initial=0,
                     on_eof="cancel",
