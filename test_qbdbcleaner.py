@@ -128,6 +128,20 @@ class SelectLanguageTest(unittest.TestCase):
         self.cfg = Path(self.tmp) / "qbdbcleaner.json"
         self.q.config_path = lambda: self.cfg
 
+    def test_legacy_root_config_is_moved_into_data_directory(self):
+        root = Path(self.tmp.name)
+        legacy = root / "qbdbcleaner.json"
+        current = root / "data" / "qbdbcleaner.json"
+        legacy.write_text(json.dumps({"language": "ru"}), encoding="utf-8")
+
+        with mock.patch.object(self.q, "app_folder", return_value=root), \
+             mock.patch.object(self.q, "config_path", return_value=current):
+            self.assertEqual(self.q.load_config(), {"language": "ru"})
+
+        self.assertTrue(current.is_file())
+        self.assertFalse(legacy.exists())
+        self.assertEqual(json.loads(current.read_text(encoding="utf-8")), {"language": "ru"})
+
     def test_existing_config_language(self):
         self.cfg.write_text(json.dumps({"language": "ru"}))
         self.assertEqual(self.q.select_language(), "ru")
