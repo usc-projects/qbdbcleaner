@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0.16]
+
+### Changed
+
+- Reworked the terminal screens to show only user-facing prompts; internal stage numbers and planning labels are no longer displayed.
+- Removed the redundant language heading and spaced the database count from the database selector.
+- Added a deliberate pause on the results screen so the before/after sizes and reclaimed space remain visible before the backup decision.
+- Throttled backup progress updates to reduce flicker while retaining page counts and percentage.
+- Changed the build date to a readable day-month-year format, for example `15 Dec 2026`.
+- Updated the backup wording to refer to the Windows Recycle Bin and separated the question from the options.
+- Added the current Windows qBittorrent SQLite database location under `%LOCALAPPDATA%\\qBittorrent\\torrents.db`, retaining `BT_backup` as a legacy fallback.
+- Replaced the separate manual release and test workflows with one automatic workflow: pushes and pull requests run cross-platform tests and Nuitka build checks; version tags publish all platform packages.
+
+
 ## [0.5.0.15]
 
 ### Changed
