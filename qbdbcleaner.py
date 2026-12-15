@@ -10,6 +10,7 @@ import os
 import shutil
 import sqlite3
 import sys
+import time
 import unicodedata
 from contextlib import closing
 from datetime import datetime
@@ -20,7 +21,7 @@ DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
-APP_VERSION = "0.5.0.15"
+APP_VERSION = "0.6.0.16"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
@@ -395,18 +396,17 @@ def data_folder() -> Path:
     return app_folder() / "data"
 
 
-def qbittorrent_profile_database_path() -> Path | None:
-    """Return qBittorrent's default per-user resume database location."""
+def qbittorrent_profile_database_paths() -> list[Path]:
+    """Return current and legacy qBittorrent SQLite database locations."""
     home = Path.home()
     if sys.platform == "win32":
         local_app_data = os.environ.get("LOCALAPPDATA")
         base = Path(local_app_data) if local_app_data else home / "AppData" / "Local"
-        return base / "qBittorrent" / "BT_backup" / DB_NAME
+        profile = base / "qBittorrent"
+        return [profile / DB_NAME, profile / "BT_backup" / DB_NAME]
     if sys.platform == "darwin":
-        return (
-            home / "Library" / "Application Support"
-            / "qBittorrent" / "BT_backup" / DB_NAME
-        )
+        profile = home / "Library" / "Application Support" / "qBittorrent"
+        return [profile / DB_NAME, profile / "BT_backup" / DB_NAME]
     if sys.platform.startswith("linux"):
         data_home = os.environ.get("XDG_DATA_HOME")
         base = (
@@ -414,17 +414,33 @@ def qbittorrent_profile_database_path() -> Path | None:
             if data_home and Path(data_home).is_absolute()
             else home / ".local" / "share"
         )
-        return base / "qBittorrent" / "BT_backup" / DB_NAME
-    return None
+        profile = base / "qBittorrent"
+        legacy_profile = base / "data" / "qBittorrent"
+        return [
+            profile / DB_NAME,
+            profile / "BT_backup" / DB_NAME,
+            legacy_profile / DB_NAME,
+            legacy_profile / "BT_backup" / DB_NAME,
+        ]
+    return []
+
+
+def qbittorrent_profile_database_path() -> Path | None:
+    """Return the preferred profile path, choosing an existing file first."""
+    candidates = qbittorrent_profile_database_paths()
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            pass
+    return candidates[0] if candidates else None
 
 
 def find_databases() -> list[Path]:
-    """Find known databases: beside the app first, then in the user profile."""
+    """Find the app-local copy first, then all known qBittorrent profile paths."""
     candidates = [app_folder() / DB_NAME]
-    profile_path = qbittorrent_profile_database_path()
-    if profile_path is not None:
-        candidates.append(profile_path)
-
+    candidates.extend(qbittorrent_profile_database_paths())
     found = []
     seen = set()
     for candidate in candidates:
@@ -446,12 +462,13 @@ def find_database() -> Path | None:
 
 
 def is_qbittorrent_profile_database(db_path: Path) -> bool:
-    """Whether this path is the qBittorrent-managed per-user database."""
-    profile_path = qbittorrent_profile_database_path()
-    if profile_path is None:
-        return False
+    """Whether this path is one of qBittorrent's managed profile databases."""
     try:
-        return db_path.resolve() == profile_path.resolve()
+        selected = db_path.resolve()
+        return any(
+            selected == candidate.resolve()
+            for candidate in qbittorrent_profile_database_paths()
+        )
     except OSError:
         return False
 
