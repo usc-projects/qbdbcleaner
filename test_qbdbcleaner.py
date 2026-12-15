@@ -559,30 +559,43 @@ class DatabaseDiscoveryTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
 
-    def test_windows_profile_path_uses_local_app_data(self):
+    def test_windows_profile_path_prefers_local_app_data_root(self):
         with mock.patch("sys.platform", "win32"), \
              mock.patch.dict("os.environ", {"LOCALAPPDATA": "C:/Users/Test/AppData/Local"}):
+            paths = self.q.qbittorrent_profile_database_paths()
             path = self.q.qbittorrent_profile_database_path()
-        self.assertEqual(
-            path,
-            Path("C:/Users/Test/AppData/Local/qBittorrent/BT_backup/torrents.db"),
-        )
+        expected_root = Path("C:/Users/Test/AppData/Local/qBittorrent/torrents.db")
+        expected_legacy = Path("C:/Users/Test/AppData/Local/qBittorrent/BT_backup/torrents.db")
+        self.assertEqual(paths, [expected_root, expected_legacy])
+        self.assertEqual(path, expected_root)
 
-    def test_linux_profile_path_honors_xdg_data_home(self):
+    def test_windows_database_in_local_app_data_root_is_found(self):
+        root_db = Path("C:/Users/Test/AppData/Local/qBittorrent/torrents.db")
+        with mock.patch("sys.platform", "win32"), \
+             mock.patch.dict("os.environ", {"LOCALAPPDATA": "C:/Users/Test/AppData/Local"}), \
+             mock.patch.object(Path, "is_file", side_effect=lambda self: self == root_db):
+            self.assertEqual(self.q.qbittorrent_profile_database_path(), root_db)
+
+    def test_linux_profile_paths_honor_xdg_data_home_and_legacy_location(self):
         with mock.patch("sys.platform", "linux"), \
              mock.patch.dict("os.environ", {"XDG_DATA_HOME": "/tmp/test-data"}), \
              mock.patch.object(Path, "is_absolute", return_value=True):
-            path = self.q.qbittorrent_profile_database_path()
+            paths = self.q.qbittorrent_profile_database_paths()
         self.assertEqual(
-            path,
-            Path("/tmp/test-data/qBittorrent/BT_backup/torrents.db"),
+            paths,
+            [
+                Path("/tmp/test-data/qBittorrent/torrents.db"),
+                Path("/tmp/test-data/qBittorrent/BT_backup/torrents.db"),
+                Path("/tmp/test-data/data/qBittorrent/torrents.db"),
+                Path("/tmp/test-data/data/qBittorrent/BT_backup/torrents.db"),
+            ],
         )
 
     def test_find_databases_keeps_application_copy_first(self):
         app_db = Path("app") / "torrents.db"
         profile_db = Path("profile") / "torrents.db"
         with mock.patch.object(self.q, "app_folder", return_value=app_db.parent), \
-             mock.patch.object(self.q, "qbittorrent_profile_database_path", return_value=profile_db), \
+             mock.patch.object(self.q, "qbittorrent_profile_database_paths", return_value=[profile_db]), \
              mock.patch.object(Path, "is_file", side_effect=[True, True]):
             self.assertEqual(
                 self.q.find_databases(),
@@ -592,9 +605,18 @@ class DatabaseDiscoveryTest(unittest.TestCase):
     def test_find_databases_returns_empty_when_no_candidate_exists(self):
         app_db = Path("app") / "torrents.db"
         with mock.patch.object(self.q, "app_folder", return_value=app_db.parent), \
-             mock.patch.object(self.q, "qbittorrent_profile_database_path", return_value=None), \
+             mock.patch.object(self.q, "qbittorrent_profile_database_paths", return_value=[]), \
              mock.patch.object(Path, "is_file", return_value=False):
             self.assertEqual(self.q.find_databases(), [])
+
+    def test_all_profile_locations_are_classified_as_active(self):
+        paths = [
+            Path("C:/Users/Test/AppData/Local/qBittorrent/torrents.db"),
+            Path("C:/Users/Test/AppData/Local/qBittorrent/BT_backup/torrents.db"),
+        ]
+        with mock.patch.object(self.q, "qbittorrent_profile_database_paths", return_value=paths):
+            for path in paths:
+                self.assertTrue(self.q.is_qbittorrent_profile_database(path))
 
 
 class InstanceLockTest(unittest.TestCase):
@@ -829,7 +851,8 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
              mock.patch.object(self.q, "load_config", return_value={}), \
              mock.patch.object(self.q, "save_config", return_value=True), \
-             mock.patch.object(self.q, "remove_backup") as remove:
+             mock.patch.object(self.q, "remove_backup") as remove, \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=False) as result_pause:
             rc = self.q._run_application()
         return rc, choose, backup, clean, remove
 
@@ -839,6 +862,9 @@ class MainQbittorrentTest(unittest.TestCase):
         choose.assert_called_once()
         backup.assert_called_once_with(self.db, progress=mock.ANY)
         clean.assert_called_once_with(self.db, progress=mock.ANY)
+        displayed = [line for screen in self.screen_instances for group in screen.lines for line in group]
+        self.assertTrue(any("Database cleaned successfully." in line for line in displayed))
+        self.assertTrue(any("Space reclaimed:" in line for line in displayed))
 
     def test_profile_database_running_returns_to_selection(self):
         selections = [0, 0]
@@ -854,7 +880,8 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "clean_database", return_value=(0, 0, None)), \
              mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
              mock.patch.object(self.q, "load_config", return_value={}), \
-             mock.patch.object(self.q, "save_config", return_value=True):
+             mock.patch.object(self.q, "save_config", return_value=True), \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=False):
             self.assertEqual(self.q._run_application(), 0)
         self.assertEqual(choose.call_count, 2)
         displayed = [
@@ -878,7 +905,8 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "clean_database", return_value=(0, 0, None)), \
              mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
              mock.patch.object(self.q, "load_config", return_value={}), \
-             mock.patch.object(self.q, "save_config", return_value=True):
+             mock.patch.object(self.q, "save_config", return_value=True), \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=False):
             self.assertEqual(self.q._run_application(), 0)
         process_check.assert_not_called()
 
@@ -890,7 +918,7 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "choose_from_list", return_value=0), \
              mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
              mock.patch.object(self.q.shutil, "disk_usage", side_effect=[usage_low, usage_ok]) as disk_usage, \
-             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=True) as wait_action, \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", side_effect=[True, False]) as wait_action, \
              mock.patch.object(self.q, "create_backup", return_value=self.backup) as backup, \
              mock.patch.object(self.q, "clean_database", return_value=(0, 0, None)), \
              mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
@@ -898,8 +926,8 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "save_config", return_value=True):
             self.assertEqual(self.q._run_application(), 0)
         self.assertEqual(disk_usage.call_count, 2)
-        wait_action.assert_called_once()
-        self.assertIn("Press Enter", wait_action.call_args.args[0])
+        self.assertEqual(wait_action.call_count, 2)
+        self.assertIn("Press Enter", wait_action.call_args_list[0].args[0])
         backup.assert_called_once_with(self.db, progress=mock.ANY)
 
     def test_insufficient_disk_space_escape_exits_without_backup(self):
