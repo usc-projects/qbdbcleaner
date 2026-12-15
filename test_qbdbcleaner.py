@@ -583,6 +583,65 @@ class DatabaseDiscoveryTest(unittest.TestCase):
             self.assertEqual(self.q.find_databases(), [])
 
 
+class InstanceLockTest(unittest.TestCase):
+    def setUp(self):
+        self.q1 = load_module()
+        self.q2 = load_module()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.q1.release_instance_lock()
+        self.q2.release_instance_lock()
+        self.tmp.cleanup()
+
+    def patch_folder(self, module):
+        return mock.patch.object(module, "app_folder", return_value=self.root)
+
+    def test_live_lock_blocks_second_instance_and_released_lock_can_be_reused(self):
+        lock_file = self.root / "data" / "qbdbcleaner.lock"
+        with self.patch_folder(self.q1), self.patch_folder(self.q2):
+            self.q1.acquire_instance_lock()
+            contents = lock_file.read_bytes()
+            self.assertEqual(contents[1:].decode("ascii"), f"{self.q1.os.getpid()}\n")
+
+            with self.assertRaises(self.q2.InstanceAlreadyRunning) as caught:
+                self.q2.acquire_instance_lock()
+            self.assertEqual(caught.exception.pid, self.q1.os.getpid())
+
+            self.q1.release_instance_lock()
+            self.q2.acquire_instance_lock()
+            self.assertEqual(
+                lock_file.read_bytes()[1:].decode("ascii"),
+                f"{self.q2.os.getpid()}\n",
+            )
+
+    def test_stale_pid_file_is_overwritten_when_os_lock_is_free(self):
+        lock_file = self.root / "data" / "qbdbcleaner.lock"
+        lock_file.parent.mkdir(parents=True)
+        lock_file.write_bytes(b"\x0099999999\n")
+        with self.patch_folder(self.q1):
+            self.q1.acquire_instance_lock()
+            self.assertEqual(
+                lock_file.read_bytes()[1:].decode("ascii"),
+                f"{self.q1.os.getpid()}\n",
+            )
+
+    def test_lock_is_stored_under_data_directory(self):
+        with self.patch_folder(self.q1):
+            self.assertEqual(
+                self.q1.lock_path(),
+                self.root / "data" / "qbdbcleaner.lock",
+            )
+
+    def test_nuitka_containing_dir_is_used_for_application_folder(self):
+        fake_compiled = type(
+            "Compiled", (), {"containing_dir": str(self.root / "app")}
+        )()
+        with mock.patch.object(self.q1, "__compiled__", fake_compiled, create=True):
+            self.assertEqual(self.q1.app_folder(), (self.root / "app").resolve())
+
+
 class QbittorrentIsRunningTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
@@ -709,6 +768,25 @@ class QbittorrentIsRunningTest(unittest.TestCase):
 class MainQbittorrentTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
+        self.acquire_lock = mock.patch.object(self.q, "acquire_instance_lock")
+        self.release_lock = mock.patch.object(self.q, "release_instance_lock")
+        self.acquire_lock.start()
+        self.release_lock.start()
+        self.addCleanup(self.acquire_lock.stop)
+        self.addCleanup(self.release_lock.stop)
+
+    def test_lock_contention_exits_before_language_prompt(self):
+        self.acquire_lock.target.side_effect = self.q.InstanceAlreadyRunning(4321)
+        with mock.patch.object(self.q, "select_language") as select_language, \
+             mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(self.q.main(), 1)
+        select_language.assert_not_called()
+        self.release_lock.target.assert_not_called()
+
+    def test_lock_is_released_after_application_returns(self):
+        with mock.patch.object(self.q, "_run_application", return_value=0):
+            self.assertEqual(self.q.main(), 0)
+        self.release_lock.target.assert_called_once_with()
 
     def test_escape_exits_without_searching_or_checking_process(self):
         with mock.patch.object(
