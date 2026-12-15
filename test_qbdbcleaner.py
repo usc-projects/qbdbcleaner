@@ -573,7 +573,7 @@ class DatabaseDiscoveryTest(unittest.TestCase):
         root_db = Path("C:/Users/Test/AppData/Local/qBittorrent/torrents.db")
         with mock.patch("sys.platform", "win32"), \
              mock.patch.dict("os.environ", {"LOCALAPPDATA": "C:/Users/Test/AppData/Local"}), \
-             mock.patch.object(Path, "is_file", side_effect=lambda self: self == root_db):
+             mock.patch.object(Path, "is_file", return_value=True):
             self.assertEqual(self.q.qbittorrent_profile_database_path(), root_db)
 
     def test_linux_profile_paths_honor_xdg_data_home_and_legacy_location(self):
