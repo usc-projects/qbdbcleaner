@@ -57,6 +57,7 @@ jobs:
             exit 1
           fi
           RELEASE_TAG="v$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "Release tag: $RELEASE_TAG"
       - name: Extract release notes from CHANGELOG.md
@@ -105,7 +106,7 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists."
           else
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "qbdbcleaner v$VERSION" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
           fi
           gh release edit "$RELEASE_TAG" --notes "$RELEASE_NOTES" --repo "$GITHUB_REPOSITORY"
           for legacy_asset in qbdbcleaner qbdbcleaner.exe; do
@@ -131,12 +132,16 @@ jobs:
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
-        run: zip -j qbdbcleaner-linux-x64.zip qbdbcleaner
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          PACKAGE="qbdbcleaner-v${VERSION}-linux-x64.zip"
+          zip -j "$PACKAGE" qbdbcleaner
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" qbdbcleaner-linux-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
 
   release-windows-x64:
     needs: [check, prepare-release]
@@ -156,12 +161,15 @@ jobs:
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
       - name: Package executable
         shell: pwsh
-        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-x64.zip -Force
+        run: $version = (Get-Content VERSION -Raw).Trim()
+          $package = "qbdbcleaner-v$version-win-x64.zip"
+          Compress-Archive -Path qbdbcleaner.exe -DestinationPath $package -Force
+          "PACKAGE=$package" >> $env:GITHUB_ENV
       - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$env:RELEASE_TAG" qbdbcleaner-windows-x64.zip --clobber --repo "$env:GITHUB_REPOSITORY"
+        run: gh release upload "$env:RELEASE_TAG" "$env:PACKAGE" --clobber --repo "$env:GITHUB_REPOSITORY"
 
   release-windows-arm64:
     needs: [check, prepare-release]
@@ -181,12 +189,15 @@ jobs:
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --windows-console-mode=force --assume-yes-for-downloads --output-filename=qbdbcleaner.exe qbdbcleaner.py
       - name: Package executable
         shell: pwsh
-        run: Compress-Archive -Path qbdbcleaner.exe -DestinationPath qbdbcleaner-windows-arm64.zip -Force
+        run: $version = (Get-Content VERSION -Raw).Trim()
+          $package = "qbdbcleaner-v$version-win-arm64.zip"
+          Compress-Archive -Path qbdbcleaner.exe -DestinationPath $package -Force
+          "PACKAGE=$package" >> $env:GITHUB_ENV
       - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$env:RELEASE_TAG" qbdbcleaner-windows-arm64.zip --clobber --repo "$env:GITHUB_REPOSITORY"
+        run: gh release upload "$env:RELEASE_TAG" "$env:PACKAGE" --clobber --repo "$env:GITHUB_REPOSITORY"
 
   release-macos-x64:
     needs: [check, prepare-release]
@@ -205,12 +216,16 @@ jobs:
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
-        run: zip -j qbdbcleaner-macos-x64.zip qbdbcleaner
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          PACKAGE="qbdbcleaner-v${VERSION}-mac-x64.zip"
+          zip -j "$PACKAGE" qbdbcleaner
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" qbdbcleaner-macos-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
 
   release-macos-arm64:
     needs: [check, prepare-release]
@@ -229,9 +244,13 @@ jobs:
       - name: Build executable
         run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
       - name: Package executable
-        run: zip -j qbdbcleaner-macos-arm64.zip qbdbcleaner
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          PACKAGE="qbdbcleaner-v${VERSION}-mac-arm64.zip"
+          zip -j "$PACKAGE" qbdbcleaner
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
       - name: Publish package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" qbdbcleaner-macos-arm64.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" "$PACKAGE" --clobber --repo "$GITHUB_REPOSITORY"
