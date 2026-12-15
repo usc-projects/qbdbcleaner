@@ -1,7 +1,7 @@
 [project]
 name = "qbdbcleaner"
-version = "0.5.0"
-description = "qBittorrent SQLite database cleaner"
+version = "0.6.0"
+description = "qBittorrent fastresume SQLite database cleaner"
 authors = [
     {name = "ChatGPT (OpenAI)", email = "mail@example.com"},
     {name = "Flint 1.1 (Recursive)"}
