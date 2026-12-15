@@ -856,16 +856,52 @@ class MainQbittorrentTest(unittest.TestCase):
             self.assertEqual(self.q._run_application(), 0)
         self.assertEqual(choose.call_count, 2)
 
-    def test_insufficient_disk_space_stops_before_backup(self):
+    def test_local_application_database_ignores_running_qbittorrent(self):
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", return_value=0), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
+             mock.patch.object(self.q, "qbittorrent_is_running", return_value=True) as process_check, \
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=type("Usage", (), {"free": 10**9})()), \
+             mock.patch.object(self.q, "create_backup", return_value=self.backup), \
+             mock.patch.object(self.q, "clean_database", return_value=(0, 0, None)), \
+             mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
+             mock.patch.object(self.q, "load_config", return_value={}), \
+             mock.patch.object(self.q, "save_config", return_value=True):
+            self.assertEqual(self.q._run_application(), 0)
+        process_check.assert_not_called()
+
+    def test_insufficient_disk_space_rechecks_after_enter(self):
+        usage_low = type("Usage", (), {"free": 1})()
+        usage_ok = type("Usage", (), {"free": 10**9})()
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", return_value=0), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
+             mock.patch.object(self.q.shutil, "disk_usage", side_effect=[usage_low, usage_ok]) as disk_usage, \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=True) as wait_action, \
+             mock.patch.object(self.q, "create_backup", return_value=self.backup) as backup, \
+             mock.patch.object(self.q, "clean_database", return_value=(0, 0, None)), \
+             mock.patch.object(self.q, "confirm_remove_backup", return_value="keep"), \
+             mock.patch.object(self.q, "load_config", return_value={}), \
+             mock.patch.object(self.q, "save_config", return_value=True):
+            self.assertEqual(self.q._run_application(), 0)
+        self.assertEqual(disk_usage.call_count, 2)
+        wait_action.assert_called_once()
+        backup.assert_called_once_with(self.db, progress=mock.ANY)
+
+    def test_insufficient_disk_space_escape_exits_without_backup(self):
         usage = type("Usage", (), {"free": 1})()
         with mock.patch.object(self.q, "select_language"), \
              mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
              mock.patch.object(self.q, "choose_from_list", return_value=0), \
              mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
              mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=False) as wait_action, \
              mock.patch.object(self.q, "create_backup") as backup, \
              mock.patch.object(self.q, "wait_for_key"):
-            self.assertEqual(self.q._run_application(), 1)
+            self.assertEqual(self.q._run_application(), 0)
+        wait_action.assert_called_once()
         backup.assert_not_called()
 
     def test_escape_at_database_selection_exits_without_backup(self):
@@ -889,6 +925,25 @@ class MainQbittorrentTest(unittest.TestCase):
         with mock.patch.object(self.q, "_run_application", return_value=0):
             self.assertEqual(self.q.main(), 0)
         self.release_lock_mock.assert_called_once_with()
+
+
+
+
+class WaitForSpaceActionTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_text_fallback_enter_requests_recheck(self):
+        with mock.patch("sys.stdin.isatty", return_value=False), \
+             mock.patch("sys.stdout.isatty", return_value=False), \
+             mock.patch("builtins.input", return_value=""):
+            self.assertTrue(self.q.wait_for_enter_or_escape("retry: "))
+
+    def test_text_fallback_esc_text_requests_exit(self):
+        with mock.patch("sys.stdin.isatty", return_value=False), \
+             mock.patch("sys.stdout.isatty", return_value=False), \
+             mock.patch("builtins.input", return_value="esc"):
+            self.assertFalse(self.q.wait_for_enter_or_escape("retry: "))
 
 
 class TranslateFallbackTest(unittest.TestCase):
