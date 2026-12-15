@@ -709,7 +709,23 @@ def release_instance_lock() -> None:
     global _INSTANCE_LOCK_HANDLE
     handle = _INSTANCE_LOCK_HANDLE
     _INSTANCE_LOCK_HANDLE = None
-    if handle is not None:
+    if handle is None:
+        return
+
+    try:
+        handle.seek(0)
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        # Closing the handle also releases OS-managed locks.
+        pass
+    finally:
         handle.close()
 
 
