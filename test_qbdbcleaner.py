@@ -770,23 +770,23 @@ class MainQbittorrentTest(unittest.TestCase):
         self.q = load_module()
         self.acquire_lock = mock.patch.object(self.q, "acquire_instance_lock")
         self.release_lock = mock.patch.object(self.q, "release_instance_lock")
-        self.acquire_lock.start()
-        self.release_lock.start()
+        self.acquire_lock_mock = self.acquire_lock.start()
+        self.release_lock_mock = self.release_lock.start()
         self.addCleanup(self.acquire_lock.stop)
         self.addCleanup(self.release_lock.stop)
 
     def test_lock_contention_exits_before_language_prompt(self):
-        self.acquire_lock.target.side_effect = self.q.InstanceAlreadyRunning(4321)
+        self.acquire_lock_mock.side_effect = self.q.InstanceAlreadyRunning(4321)
         with mock.patch.object(self.q, "select_language") as select_language, \
              mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(self.q.main(), 1)
         select_language.assert_not_called()
-        self.release_lock.target.assert_not_called()
+        self.release_lock_mock.assert_not_called()
 
     def test_lock_is_released_after_application_returns(self):
         with mock.patch.object(self.q, "_run_application", return_value=0):
             self.assertEqual(self.q.main(), 0)
-        self.release_lock.target.assert_called_once_with()
+        self.release_lock_mock.assert_called_once_with()
 
     def test_escape_exits_without_searching_or_checking_process(self):
         with mock.patch.object(
