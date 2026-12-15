@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0.13]
+
+### Changed
+
+- The Nuitka onefile cache is kept in a persistent `bin` directory beside the executable.
+- Application settings are stored in `data/qbdbcleaner.json`; existing root-level settings are migrated on read.
+- Added a cross-platform single-instance lock in `data/qbdbcleaner.lock`. The operating system releases the lock after a crash, and the next run replaces the saved PID.
+- The application directory is resolved through Nuitka's `__compiled__.containing_dir`, so onefile extraction paths are not mistaken for the executable directory.
+
+
 All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
