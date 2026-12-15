@@ -58,7 +58,7 @@ jobs:
 
       - name: Build onefile smoke test (Linux and macOS)
         if: runner.os != 'Windows'
-        run: poetry run python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
+        run: python -m nuitka --onefile --onefile-cache-mode=cached --onefile-tempdir-spec="{PROGRAM_DIR}/bin" --assume-yes-for-downloads --output-filename=qbdbcleaner qbdbcleaner.py
 
   prepare-release:
     name: Prepare versioned release
