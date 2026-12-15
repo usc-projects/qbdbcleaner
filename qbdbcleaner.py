@@ -870,7 +870,7 @@ def _menu_lines(
         else:
             lines.append(f"{marker} {opt}")
     lines.append("")
-    lines.append("Use arrow keys to move, Enter to confirm, Esc to cancel.")
+    lines.append(translate("stage_hint"))
     return lines
 
 
@@ -1437,6 +1437,9 @@ def _run_application() -> int:
             if not wait_for_enter_or_escape(translate("stage_space_input")):
                 screen.finish(translate("stage_space_cancelled"))
                 return 0
+
+        # Keep the main database's actual pre-cleaning size for the final report.
+        original_size = db_path.stat().st_size
 
         # 2. Backup begins only after the explicit database selection.
         screen.show(translate("stage_backup"), str(db_path))
