@@ -5,7 +5,7 @@
 **A qBittorrent SQLite database cleaner written in Python.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.5.0.12-green.svg)
+![Version](https://img.shields.io/badge/version-0.5.0.13-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 The tool inspects the qBittorrent resume-data SQLite database and reclaims
@@ -37,7 +37,12 @@ Prebuilt packages are generated on demand for these native targets. Each downloa
 ## Build from source
 
 The project uses [Nuitka](https://nuitka.readthedocs.io/)
-to produce standalone executables. Install Nuitka first:
+to produce a single executable with a persistent extraction cache. The EXE stays
+in the application root, Nuitka components are cached in `bin`, and the
+configuration is stored in `data/qbdbcleaner.json`. Database backups are kept
+beside the database being cleaned. Only one application instance may run at a time.
+
+Install Nuitka first:
 
 ```bash
 python -m pip install nuitka
@@ -46,7 +51,9 @@ python -m pip install nuitka
 On Windows (PowerShell):
 
 ```powershell
-python -m nuitka --onefile --windows-console-mode=force `
+python -m nuitka --onefile --onefile-cache-mode=cached `
+    --onefile-tempdir-spec="{PROGRAM_DIR}/bin" `
+    --windows-console-mode=force `
     --assume-yes-for-downloads `
     --output-filename=qbdbcleaner.exe qbdbcleaner.py
 ```
@@ -54,7 +61,9 @@ python -m nuitka --onefile --windows-console-mode=force `
 On macOS / Linux:
 
 ```bash
-python -m nuitka --onefile --assume-yes-for-downloads \
+python -m nuitka --onefile --onefile-cache-mode=cached \
+    --onefile-tempdir-spec="{PROGRAM_DIR}/bin" \
+    --assume-yes-for-downloads \
     --output-filename=qbdbcleaner qbdbcleaner.py
 ```
 
@@ -62,7 +71,8 @@ With the Poetry environment:
 
 ```bash
 poetry install
-poetry run python -m nuitka --onefile \
+poetry run python -m nuitka --onefile --onefile-cache-mode=cached \
+    --onefile-tempdir-spec="{PROGRAM_DIR}/bin" \
     --output-filename=qbdbcleaner qbdbcleaner.py
 ```
 
@@ -70,8 +80,8 @@ poetry run python -m nuitka --onefile \
 
 The program communicates with the user in English by default. On the first
 run it asks which language to use; the choice is stored in a simple JSON
-config (`qbdbcleaner.json`) in the application folder, so the prompt is not
-repeated.
+config (`data/qbdbcleaner.json`) beside the executable, so the prompt is not
+repeated. Existing root-level configuration files are migrated automatically.
 
 ## Authors
 
