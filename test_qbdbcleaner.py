@@ -884,15 +884,9 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=False):
             self.assertEqual(self.q._run_application(), 0)
         self.assertEqual(choose.call_count, 2)
-        displayed = [
-            line
-            for screen in self.screen_instances
-            for group in screen.lines
-            for line in group
-        ]
-        self.assertTrue(
-            any("qBittorrent is running." in line for line in displayed)
-        )
+        second_menu_title = choose.call_args_list[1].args[0]
+        self.assertIn("qBittorrent is running.", second_menu_title)
+        self.assertIn("Choose the database to clean:", second_menu_title)
 
     def test_local_application_database_ignores_running_qbittorrent(self):
         with mock.patch.object(self.q, "select_language"), \
