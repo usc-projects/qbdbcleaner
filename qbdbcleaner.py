@@ -67,15 +67,15 @@ TRANSLATIONS = {
         "instance_already_running": "Another instance is already running (PID: {pid}).",
         "instance_lock_failed": "Unable to create or acquire the application lock.",
         "delete_backup_prompt":
-            "Delete backup?",
-        "stage_language": "0. Choose language",
+            "\nDelete backup? (Move to Recycle Bin if possible)",
+        "stage_language": "Choose language",
         "stage_search": "Searching for qBittorrent databases... Please wait.",
-        "stage_found": "1. Found databases: {count}",
+        "stage_found": "Found databases: {count}",
         "stage_choose": "Choose the database to clean:",
         "stage_hint": "Use arrow keys to move, Enter to confirm, Esc to exit.",
         "stage_qb_running": "qBittorrent is running. The active database cannot be modified.",
         "stage_qb_close": "Close qBittorrent, then choose the database again.",
-        "stage_check_space": "2. Checking disk space before creating the backup...",
+        "stage_check_space": "Checking available disk space..."
         "stage_no_space": "Not enough free disk space for backup and database compaction.",
         "stage_space_values": "Database footprint: {database}; available: {available}.",
         "stage_space_required": "Required free space (backup + compaction + safety margin): {required}.",
@@ -83,21 +83,23 @@ TRANSLATIONS = {
         "stage_space_input": "Press Enter to check again, or type esc to exit: ",
         "stage_space_cancelled": "Operation cancelled. No backup was created.",
         "stage_required": "Estimated space required: {size}",
-        "stage_backup": "2. Creating database backup...",
+        "stage_backup": "Creating database backup..."
         "stage_backup_progress": "Pages copied: {done}/{total} ({percent:.1f}%)",
         "stage_backup_done": "Backup created:",
-        "stage_cleaning": "3. Cleaning the database. Please wait.",
+        "stage_cleaning": "Cleaning the database. Please wait."
         "stage_cleaning_activity": "SQLite VACUUM is running...",
-        "stage_cleaned": "4. Database cleaned.",
+        "stage_cleaned": "Database cleaned successfully."
         "stage_before": "Before: {size}",
         "stage_after": "After: {size}",
         "stage_freed": "Space reclaimed: {size}",
-        "stage_delete_backup": "5. Delete the backup (move to Trash if possible)?",
-        "stage_backup_deleted": "5a. Backup deleted.",
-        "stage_backup_kept": "5a. Backup kept: {path}",
+        "stage_delete_backup": "Delete backup? (Move to Recycle Bin if possible)"
+        "stage_backup_deleted": "Backup deleted."
+        "stage_backup_kept": "Backup kept: {path}"
         "stage_cancelled": "Operation cancelled.",
-        "stage_finished": "6. Work completed.",
+        "stage_finished": "Work completed."
         "stage_error": "An error occurred:",
+        "stage_continue": "Press Enter to continue to backup options, or Esc to exit and keep the backup.",
+        "stage_continue_input": "Press Enter to continue, or Esc to exit and keep the backup: "
     },
     "ru": {
         "run_only_while_qbittorrent_closed":
@@ -110,15 +112,15 @@ TRANSLATIONS = {
         "instance_lock_failed": "Не удалось создать или получить блокировку программы.",
         "clean_complete": "Очистка завершена.",
         "delete_backup_prompt":
-            "Удалить бэкап?",
-        "stage_language": "0. Выбор языка",
+            "\nУдалить резервную копию? (по возможности переместить в корзину)",
+        "stage_language": "Выберите язык"
         "stage_search": "Ищем базы данных qBittorrent... Пожалуйста, подождите.",
-        "stage_found": "1. Найдено баз данных: {count}",
+        "stage_found": "Найдено баз данных: {count}"
         "stage_choose": "Выберите базу для очистки:",
         "stage_hint": "Стрелки — выбор, Enter — подтвердить, Esc — выход.",
         "stage_qb_running": "qBittorrent запущен. Работа с активной базой невозможна.",
         "stage_qb_close": "Завершите qBittorrent, затем выберите базу снова.",
-        "stage_check_space": "2. Проверяем свободное место перед созданием резервной копии...",
+        "stage_check_space": "Проверяем свободное место перед созданием резервной копии..."
         "stage_no_space": "Недостаточно свободного места для резервной копии и очистки базы.",
         "stage_space_values": "Размер базы с WAL: {database}; свободно: {available}.",
         "stage_space_required": "Требуется свободного места (бэкап + очистка + запас): {required}.",
@@ -126,21 +128,23 @@ TRANSLATIONS = {
         "stage_space_input": "Enter — повторить проверку; введите esc для выхода: ",
         "stage_space_cancelled": "Работа отменена. Резервная копия не создавалась.",
         "stage_required": "Примерно требуется: {size}",
-        "stage_backup": "2. Создаём резервную копию базы данных...",
+        "stage_backup": "Создаём резервную копию базы данных..."
         "stage_backup_progress": "Скопировано страниц: {done}/{total} ({percent:.1f}%)",
         "stage_backup_done": "Резервная копия создана:",
-        "stage_cleaning": "3. Очищаем базу данных. Пожалуйста, подождите.",
+        "stage_cleaning": "Очищаем базу данных. Пожалуйста, подождите."
         "stage_cleaning_activity": "Выполняется SQLite VACUUM...",
-        "stage_cleaned": "4. База данных очищена.",
+        "stage_cleaned": "База данных успешно очищена."
         "stage_before": "До: {size}",
         "stage_after": "После: {size}",
         "stage_freed": "Освобождено: {size}",
-        "stage_delete_backup": "5. Удалить резервную копию (по возможности в корзину)?",
-        "stage_backup_deleted": "5а. Резервная копия удалена.",
-        "stage_backup_kept": "5а. Резервная копия оставлена: {path}",
+        "stage_delete_backup": "Удалить резервную копию? (Переместить в корзину, если возможно)"
+        "stage_backup_deleted": "Резервная копия удалена."
+        "stage_backup_kept": "Резервная копия оставлена: {path}"
         "stage_cancelled": "Работа отменена.",
-        "stage_finished": "6. Работа программы завершена.",
+        "stage_finished": "Работа программы завершена."
         "stage_error": "Произошла ошибка:",
+        "stage_continue": "Нажмите Enter, чтобы перейти к вопросу о резервной копии, или Esc, чтобы выйти и оставить её.",
+        "stage_continue_input": "Enter — продолжить; Esc — выйти и оставить резервную копию: "
     },
     "de": {
         "run_only_while_qbittorrent_closed":
@@ -879,7 +883,7 @@ def _menu_lines(
     current: int | None = None,
     numbered: bool = True,
 ) -> list[str]:
-    lines = [title]
+    lines = title.split("\n")
     for i, opt in enumerate(options, start=1):
         marker = ">" if current is not None and i - 1 == current else " "
         if numbered:
@@ -1322,9 +1326,11 @@ def application_version() -> str:
 def build_date() -> str:
     try:
         target = Path(sys.executable if getattr(sys, "frozen", False) else __file__)
-        return datetime.fromtimestamp(target.stat().st_mtime).strftime("%Y-%m-%d")
+        built = datetime.fromtimestamp(target.stat().st_mtime)
+        return f"{built.day} {built.strftime('%b %Y')}"
     except OSError:
-        return datetime.now().strftime("%Y-%m-%d")
+        built = datetime.now()
+        return f"{built.day} {built.strftime('%b %Y')}"
 
 
 class ApplicationScreen:
