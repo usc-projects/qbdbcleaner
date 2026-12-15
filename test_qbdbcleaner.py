@@ -598,12 +598,20 @@ class InstanceLockTest(unittest.TestCase):
     def patch_folder(self, module):
         return mock.patch.object(module, "app_folder", return_value=self.root)
 
+    def read_pid_record(self, path):
+        # Windows denies reads that overlap the one-byte locked range at EOF.
+        with path.open("rb") as handle:
+            handle.seek(1)
+            return handle.read().decode("ascii")
+
     def test_live_lock_blocks_second_instance_and_released_lock_can_be_reused(self):
         lock_file = self.root / "data" / "qbdbcleaner.lock"
         with self.patch_folder(self.q1), self.patch_folder(self.q2):
             self.q1.acquire_instance_lock()
-            contents = lock_file.read_bytes()
-            self.assertEqual(contents[1:].decode("ascii"), f"{self.q1.os.getpid()}\n")
+            self.assertEqual(
+                self.read_pid_record(lock_file),
+                f"{self.q1.os.getpid()}\n",
+            )
 
             with self.assertRaises(self.q2.InstanceAlreadyRunning) as caught:
                 self.q2.acquire_instance_lock()
@@ -612,7 +620,7 @@ class InstanceLockTest(unittest.TestCase):
             self.q1.release_instance_lock()
             self.q2.acquire_instance_lock()
             self.assertEqual(
-                lock_file.read_bytes()[1:].decode("ascii"),
+                self.read_pid_record(lock_file),
                 f"{self.q2.os.getpid()}\n",
             )
 
@@ -623,7 +631,7 @@ class InstanceLockTest(unittest.TestCase):
         with self.patch_folder(self.q1):
             self.q1.acquire_instance_lock()
             self.assertEqual(
-                lock_file.read_bytes()[1:].decode("ascii"),
+                self.read_pid_record(lock_file),
                 f"{self.q1.os.getpid()}\n",
             )
 
