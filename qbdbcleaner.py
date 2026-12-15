@@ -67,6 +67,31 @@ TRANSLATIONS = {
         "instance_lock_failed": "Unable to create or acquire the application lock.",
         "delete_backup_prompt":
             "Delete backup?",
+        "stage_language": "0. Choose language",
+        "stage_search": "Searching for qBittorrent databases... Please wait.",
+        "stage_found": "1. Found databases: {count}",
+        "stage_choose": "Choose the database to clean:",
+        "stage_hint": "Use arrow keys to move, Enter to confirm, Esc to exit.",
+        "stage_qb_running": "qBittorrent is running. The active database cannot be modified.",
+        "stage_qb_close": "Close qBittorrent, then choose the database again.",
+        "stage_check_space": "Checking available disk space...",
+        "stage_no_space": "Not enough free disk space for a backup.",
+        "stage_required": "Estimated space required: {size}",
+        "stage_backup": "2. Creating database backup...",
+        "stage_backup_progress": "Pages copied: {done}/{total} ({percent:.1f}%)",
+        "stage_backup_done": "Backup created:",
+        "stage_cleaning": "3. Cleaning the database. Please wait.",
+        "stage_cleaning_activity": "SQLite VACUUM is running...",
+        "stage_cleaned": "4. Database cleaned.",
+        "stage_before": "Before: {size}",
+        "stage_after": "After: {size}",
+        "stage_freed": "Space reclaimed: {size}",
+        "stage_delete_backup": "5. Delete the backup (move to Trash if possible)?",
+        "stage_backup_deleted": "5a. Backup deleted.",
+        "stage_backup_kept": "5a. Backup kept: {path}",
+        "stage_cancelled": "Operation cancelled.",
+        "stage_finished": "6. Work completed.",
+        "stage_error": "An error occurred:",
     },
     "ru": {
         "run_only_while_qbittorrent_closed":
@@ -80,6 +105,31 @@ TRANSLATIONS = {
         "clean_complete": "Очистка завершена.",
         "delete_backup_prompt":
             "Удалить бэкап?",
+        "stage_language": "0. Выбор языка",
+        "stage_search": "Ищем базы данных qBittorrent... Пожалуйста, подождите.",
+        "stage_found": "1. Найдено баз данных: {count}",
+        "stage_choose": "Выберите базу для очистки:",
+        "stage_hint": "Стрелки — выбор, Enter — подтвердить, Esc — выход.",
+        "stage_qb_running": "qBittorrent запущен. Работа с активной базой невозможна.",
+        "stage_qb_close": "Завершите qBittorrent, затем выберите базу снова.",
+        "stage_check_space": "Проверяем свободное место на диске...",
+        "stage_no_space": "Недостаточно свободного места для резервной копии.",
+        "stage_required": "Примерно требуется: {size}",
+        "stage_backup": "2. Создаём резервную копию базы данных...",
+        "stage_backup_progress": "Скопировано страниц: {done}/{total} ({percent:.1f}%)",
+        "stage_backup_done": "Резервная копия создана:",
+        "stage_cleaning": "3. Очищаем базу данных. Пожалуйста, подождите.",
+        "stage_cleaning_activity": "Выполняется SQLite VACUUM...",
+        "stage_cleaned": "4. База данных очищена.",
+        "stage_before": "До: {size}",
+        "stage_after": "После: {size}",
+        "stage_freed": "Освобождено: {size}",
+        "stage_delete_backup": "5. Удалить резервную копию (по возможности в корзину)?",
+        "stage_backup_deleted": "5а. Резервная копия удалена.",
+        "stage_backup_kept": "5а. Резервная копия оставлена: {path}",
+        "stage_cancelled": "Работа отменена.",
+        "stage_finished": "6. Работа программы завершена.",
+        "stage_error": "Произошла ошибка:",
     },
     "de": {
         "run_only_while_qbittorrent_closed":
@@ -1229,11 +1279,11 @@ def _run_application() -> int:
     screen = ApplicationScreen()
     try:
         # 0. Language selection.
-        screen.show("0. Выбор языка / Choose language")
+        screen.show(translate("stage_language"))
         select_language()
 
         # 0b. Visible database discovery stage.
-        screen.show("Ищем базы данных qBittorrent... Пожалуйста, подождите.")
+        screen.show(translate("stage_search"))
         databases = find_databases()
         if not databases:
             screen.finish(translate("database_not_found"))
@@ -1242,11 +1292,11 @@ def _run_application() -> int:
         # 1. Explicit choice is mandatory even for one discovered database.
         while True:
             screen.show(
-                f"1. Найдено баз данных: {len(databases)}",
-                "Выберите базу для очистки:",
+                translate("stage_found").format(count=len(databases)),
+                translate("stage_choose"),
                 *[f"{i + 1}. {path}" for i, path in enumerate(databases)],
                 "",
-                "Стрелки — выбор, Enter — подтвердить, Esc — выход.",
+                translate("stage_hint"),
             )
             try:
                 selected = choose_from_list(
@@ -1257,7 +1307,7 @@ def _run_application() -> int:
                     numbered=True,
                 )
             except SelectionCancelled:
-                screen.finish("Работа отменена.")
+                screen.finish(translate("stage_cancelled"))
                 return 0
             db_path = databases[selected]
 
@@ -1270,45 +1320,45 @@ def _run_application() -> int:
                     continue
                 if running:
                     screen.show(
-                        "qBittorrent запущен, работа на активной базе невозможна.",
-                        "Завершите процесс и выберите базу снова.",
+                        translate("stage_qb_running"),
+                        translate("stage_qb_close"),
                     )
                     continue
             break
 
         # Preflight free space before creating any backup.
-        screen.show("Проверяем свободное место на диске...")
+        screen.show(translate("stage_check_space"))
         original_size = db_path.stat().st_size
         free_space = shutil.disk_usage(db_path.parent).free
         required_space = original_size + max(64 * 1024 * 1024, original_size // 10)
         if free_space < required_space:
             screen.finish(
-                "Недостаточно свободного места для резервной копии.",
+                translate("stage_no_space"),
                 f"Размер базы: {format_bytes(original_size)}",
                 f"Свободно: {format_bytes(free_space)}",
-                f"Требуется примерно: {format_bytes(required_space)}",
+                translate("stage_required").format(size=format_bytes(required_space)),
             )
             return 1
 
         # 2. Backup begins only after the explicit database selection.
-        screen.show("2. Создаём резервную копию базы данных...", str(db_path))
+        screen.show(translate("stage_backup"), str(db_path))
         def backup_progress(done, total):
             pct = 100.0 * done / total if total else 100.0
             screen.show(
-                "2. Создаём резервную копию базы данных...",
-                f"Скопировано страниц: {done}/{total} ({pct:.1f}%)",
+                translate("stage_backup"),
+                translate("stage_backup_progress").format(done=done, total=total, percent=pct),
             )
         backup = create_backup(db_path, progress=backup_progress)
         screen.show(
-            "Резервная копия создана:",
+            translate("stage_backup_done"),
             str(backup),
             f"Размер: {format_bytes(backup.stat().st_size)}",
         )
 
         # 3. VACUUM exposes activity, but SQLite has no reliable percent API.
-        screen.show("3. Выполняется очистка базы данных. Пожалуйста, подождите.")
+        screen.show(translate("stage_cleaning"))
         def clean_progress(_state, _unused):
-            screen.show("3. Выполняется очистка базы данных...", "SQLite VACUUM работает...")
+            screen.show(translate("stage_cleaning"), translate("stage_cleaning_activity"))
         try:
             clean_database(db_path, progress=clean_progress)
             new_size = db_path.stat().st_size
@@ -1323,10 +1373,10 @@ def _run_application() -> int:
         # 4. Show actual before/after file sizes.
         freed = max(0, original_size - new_size)
         screen.show(
-            "4. База данных очищена.",
-            f"До: {format_bytes(original_size)}",
-            f"После: {format_bytes(new_size)}",
-            f"Освобождено: {format_bytes(freed)}",
+            translate("stage_cleaned"),
+            translate("stage_before").format(size=format_bytes(original_size)),
+            translate("stage_after").format(size=format_bytes(new_size)),
+            translate("stage_freed").format(size=format_bytes(freed)),
             f"Резервная копия: {backup}",
         )
 
@@ -1337,7 +1387,7 @@ def _run_application() -> int:
             action = policy
         else:
             screen.show(
-                "5. Удалить резервную копию (по возможности в корзину)?",
+                translate("stage_delete_backup"),
                 str(backup),
             )
             action = confirm_remove_backup(backup)
@@ -1347,18 +1397,18 @@ def _run_application() -> int:
             save_config(config)
         if action in ("always", "delete"):
             remove_backup(backup)
-            backup_message = "5a. Резервная копия удалена."
+            backup_message = translate("stage_backup_deleted")
         else:
-            backup_message = f"5a. Резервная копия оставлена: {backup}"
+            backup_message = translate("stage_backup_kept").format(path=backup)
 
         # 6. Final screen waits for an explicit key press.
-        screen.finish(backup_message, "", "6. Работа программы завершена.")
+        screen.finish(backup_message, "", translate("stage_finished"))
         return 0
     except SelectionCancelled:
         screen.finish("Работа отменена пользователем.")
         return 0
     except Exception as exc:
-        screen.finish("Произошла ошибка:", str(exc))
+        screen.finish(translate("stage_error"), str(exc))
         return 1
 
 
