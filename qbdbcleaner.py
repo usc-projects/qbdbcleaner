@@ -603,8 +603,12 @@ def load_config() -> dict:
             if legacy_path == path or not legacy_path.exists():
                 return {}
             data = json.loads(legacy_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                save_config(data)
+            if isinstance(data, dict) and save_config(data):
+                # Remove the old root-level copy only after the new copy is safe.
+                try:
+                    legacy_path.unlink()
+                except OSError:
+                    pass
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):
