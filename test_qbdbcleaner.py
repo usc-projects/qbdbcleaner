@@ -599,10 +599,7 @@ class InstanceLockTest(unittest.TestCase):
         return mock.patch.object(module, "app_folder", return_value=self.root)
 
     def read_pid_record(self, path):
-        # Windows denies reads that overlap the one-byte locked range at EOF.
-        with path.open("rb") as handle:
-            handle.seek(1)
-            return handle.read().decode("ascii")
+        return path.read_text(encoding="ascii")
 
     def test_live_lock_blocks_second_instance_and_released_lock_can_be_reused(self):
         lock_file = self.root / "data" / "qbdbcleaner.lock"
@@ -627,7 +624,7 @@ class InstanceLockTest(unittest.TestCase):
     def test_stale_pid_file_is_overwritten_when_os_lock_is_free(self):
         lock_file = self.root / "data" / "qbdbcleaner.lock"
         lock_file.parent.mkdir(parents=True)
-        lock_file.write_bytes(b"\x0099999999\n")
+        lock_file.write_text("99999999\n", encoding="ascii")
         with self.patch_folder(self.q1):
             self.q1.acquire_instance_lock()
             self.assertEqual(
