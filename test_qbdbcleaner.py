@@ -43,8 +43,8 @@ class MenuRenderingTest(unittest.TestCase):
         self.assertIn("  3. Three", lines[3])
         self.assertEqual(lines[4], "")
         self.assertIn(
-            "Use arrow keys to move, Enter to confirm, Esc to exit.",
             lines[5],
+            {self.q.translate("stage_hint"), self.q.translate("stage_input_hint")},
         )
 
     def test_menu_lines_without_current_has_no_marker(self):
@@ -1050,7 +1050,7 @@ class TranslationCoverageTest(unittest.TestCase):
                 }
                 self.assertEqual(actual_fields, expected_fields, f"{code}.{key} placeholders")
             self.assertFalse(
-                translated["delete_backup_prompt"].startswith("\\n"),
+                translated["delete_backup_prompt"].startswith("\n"),
                 f"{code} backup prompt starts with an unwanted blank line",
             )
 
