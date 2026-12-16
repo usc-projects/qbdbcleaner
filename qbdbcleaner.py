@@ -1339,7 +1339,7 @@ _UI_TRANSLATION_ROWS = {
         "Προφίλ qBittorrent"
     ]
 }
-for _language_code, _translation_values in _UI_TRANSLATION_ROWS.items():, _translation_values in _UI_TRANSLATION_ROWS.items():
+for _language_code, _translation_values in _UI_TRANSLATION_ROWS.items():
     TRANSLATIONS[_language_code].update(dict(zip(UI_TRANSLATION_KEYS, _translation_values, strict=True)))
 del _language_code, _translation_values
 
