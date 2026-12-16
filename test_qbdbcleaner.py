@@ -866,6 +866,26 @@ class MainQbittorrentTest(unittest.TestCase):
         self.assertTrue(any("Database cleaned successfully." in line for line in displayed))
         self.assertTrue(any("Space reclaimed:" in line for line in displayed))
 
+    def test_backup_prompt_clears_results_before_showing_menu(self):
+        usage = type("Usage", (), {"free": 10 * 1024**3})()
+
+        def confirm(_backup):
+            self.assertEqual(self.screen_instances[-1].lines[-1], ())
+            return "keep"
+
+        with mock.patch.object(self.q, "select_language"), \\
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \\
+             mock.patch.object(self.q, "choose_from_list", return_value=0), \\
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \\
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \\
+             mock.patch.object(self.q, "create_backup", return_value=self.backup), \\
+             mock.patch.object(self.q, "clean_database", return_value=(1, 1024, None)), \\
+             mock.patch.object(self.q, "confirm_remove_backup", side_effect=confirm), \\
+             mock.patch.object(self.q, "load_config", return_value={}), \\
+             mock.patch.object(self.q, "save_config", return_value=True), \\
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=True):
+            self.assertEqual(self.q._run_application(), 0)
+
     def test_profile_database_running_returns_to_selection(self):
         selections = [0, 0]
         choose = mock.Mock(side_effect=selections)
@@ -1002,14 +1022,43 @@ class WaitForSpaceActionTest(unittest.TestCase):
             self.assertFalse(self.q.wait_for_enter_or_escape("retry: "))
 
 
-class TranslateFallbackTest(unittest.TestCase):
-    def test_missing_key_falls_back_to_english(self):
+class TranslationCoverageTest(unittest.TestCase):
+    def test_every_screen_message_is_translated_for_every_supported_language(self):
+        import string
+
         q = load_module()
+        english = q.TRANSLATIONS["en"]
+        for code, _name in q.LANGUAGE_CHOICES:
+            translated = q.TRANSLATIONS[code]
+            missing = set(q.UI_TRANSLATION_KEYS) - set(translated)
+            self.assertFalse(missing, f"{code} is missing: {sorted(missing)}")
+            for key in q.UI_TRANSLATION_KEYS:
+                self.assertNotEqual(
+                    translated[key],
+                    english[key],
+                    f"{code}.{key} unexpectedly falls back to English",
+                )
+                expected_fields = {
+                    field_name
+                    for _, field_name, _, _ in string.Formatter().parse(english[key])
+                    if field_name
+                }
+                actual_fields = {
+                    field_name
+                    for _, field_name, _, _ in string.Formatter().parse(translated[key])
+                    if field_name
+                }
+                self.assertEqual(actual_fields, expected_fields, f"{code}.{key} placeholders")
+            self.assertFalse(
+                translated["delete_backup_prompt"].startswith("\\n"),
+                f"{code} backup prompt starts with an unwanted blank line",
+            )
+
+    def test_missing_legacy_key_still_uses_english_fallback(self):
+        q = load_module()
+        q.TRANSLATIONS["en"]["test_fallback_key"] = "English fallback"
         q._ACTIVE_LANGUAGE = "ru"
-        self.assertEqual(
-            q.translate("qbittorrent_check_failed"),
-            "Unable to determine whether qBittorrent is running.",
-        )
+        self.assertEqual(q.translate("test_fallback_key"), "English fallback")
 
 
 class WindowsVtEnableTest(unittest.TestCase):
@@ -1191,7 +1240,7 @@ class SelectLanguagePromptTest(unittest.TestCase):
         with mock.patch("sys.stdout", out):
             self.q.select_language()
         text = out.getvalue()
-        self.assertIn("Choose language (press Enter for English):", text)
+        self.assertIn("Choose preferred language:", text)
         self.assertIn("English (default)", text)
         self.assertNotIn("en -", text)
         self.assertNotIn("zh -", text)
