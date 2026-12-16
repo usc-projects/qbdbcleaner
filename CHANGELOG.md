@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.0.17]
+
+### Fixed
+
+- Changed the first-run prompt to “Choose preferred language:”.
+- Cleared the results screen before displaying the backup decision menu and removed its leading blank line.
+- Completed the application screens, menu fallback, error messages, and application subtitle in all 20 offered languages.
+- Added automated checks for translation coverage and formatting placeholders across all supported languages.
+- Localized the legacy database-selection helper as well as the main application flow.
+
 ## [0.6.0.16]
 
 ### Changed
