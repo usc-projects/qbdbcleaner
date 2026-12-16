@@ -1325,6 +1325,10 @@ class LanguageSelectionDynamicTest(unittest.TestCase):
         self.assertEqual(lines[-1], self.q.TRANSLATIONS["en"]["stage_input_hint"])
 
 
+class MenuDynamicRenderingTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
     def test_redraw_menu_uses_dynamic_title_and_hint(self):
         q = self.q
         options = q.language_options()
