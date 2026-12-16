@@ -2337,7 +2337,7 @@ class ApplicationScreen:
     def show_header(self):
         sys.stdout.write(
             f"qbdbcleaner v{application_version()} ({build_date()})\n"
-            "qBittorrent fastresume database cleaner\n"
+            f"{translate('app_subtitle')}\n"
             "---------------------------------------\n"
         )
         sys.stdout.flush()
