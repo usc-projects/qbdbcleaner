@@ -392,7 +392,10 @@ UI_TRANSLATION_KEYS = [
     "stage_press_any_key",
     "stage_select",
     "stage_invalid_choice",
-    "stage_input_hint"
+    "stage_input_hint",
+    "app_subtitle",
+    "stage_application_folder",
+    "stage_profile"
 ]
 _UI_TRANSLATION_ROWS = {
     "en": [
@@ -437,7 +440,10 @@ _UI_TRANSLATION_ROWS = {
         "Press any key to exit...",
         "Select: ",
         "Invalid choice.",
-        "Enter a number or option name."
+        "Enter a number or option name.",
+        "qBittorrent fastresume database cleaner",
+        "Application folder",
+        "qBittorrent profile"
     ],
     "ru": [
         "База данных не найдена.",
@@ -481,7 +487,10 @@ _UI_TRANSLATION_ROWS = {
         "Нажмите любую клавишу для выхода...",
         "Выберите: ",
         "Неверный выбор.",
-        "Введите номер варианта или его название."
+        "Введите номер варианта или его название.",
+        "Очистка базы fastresume qBittorrent",
+        "Папка программы",
+        "Профиль qBittorrent"
     ],
     "de": [
         "Datenbank nicht gefunden.",
@@ -525,7 +534,10 @@ _UI_TRANSLATION_ROWS = {
         "Zum Beenden eine beliebige Taste drücken...",
         "Auswahl: ",
         "Ungültige Auswahl.",
-        "Geben Sie die Nummer oder den Namen einer Option ein."
+        "Geben Sie die Nummer oder den Namen einer Option ein.",
+        "Bereinigung der qBittorrent-Fastresume-Datenbank",
+        "Anwendungsordner",
+        "qBittorrent-Profil"
     ],
     "fr": [
         "Base de données introuvable.",
@@ -569,7 +581,10 @@ _UI_TRANSLATION_ROWS = {
         "Appuyez sur une touche pour quitter...",
         "Choix : ",
         "Choix invalide.",
-        "Saisissez le numéro ou le nom d’une option."
+        "Saisissez le numéro ou le nom d’une option.",
+        "Nettoyeur de base Fastresume de qBittorrent",
+        "Dossier de l’application",
+        "Profil qBittorrent"
     ],
     "es": [
         "No se encontró la base de datos.",
@@ -613,7 +628,10 @@ _UI_TRANSLATION_ROWS = {
         "Pulse cualquier tecla para salir...",
         "Seleccionar: ",
         "Opción no válida.",
-        "Escriba el número o el nombre de una opción."
+        "Escriba el número o el nombre de una opción.",
+        "Limpiador de la base fastresume de qBittorrent",
+        "Carpeta de la aplicación",
+        "Perfil de qBittorrent"
     ],
     "it": [
         "Database non trovato.",
@@ -657,7 +675,10 @@ _UI_TRANSLATION_ROWS = {
         "Premere un tasto per uscire...",
         "Seleziona: ",
         "Scelta non valida.",
-        "Inserire il numero o il nome di un'opzione."
+        "Inserire il numero o il nome di un'opzione.",
+        "Pulizia del database fastresume di qBittorrent",
+        "Cartella dell'applicazione",
+        "Profilo qBittorrent"
     ],
     "pt": [
         "Banco de dados não encontrado.",
@@ -701,7 +722,10 @@ _UI_TRANSLATION_ROWS = {
         "Pressione qualquer tecla para sair...",
         "Selecionar: ",
         "Opção inválida.",
-        "Digite o número ou o nome de uma opção."
+        "Digite o número ou o nome de uma opção.",
+        "Ferramenta de limpeza do banco fastresume do qBittorrent",
+        "Pasta do aplicativo",
+        "Perfil do qBittorrent"
     ],
     "zh": [
         "未找到数据库。",
@@ -745,7 +769,10 @@ _UI_TRANSLATION_ROWS = {
         "按任意键退出……",
         "选择：",
         "选择无效。",
-        "请输入选项编号或名称。"
+        "请输入选项编号或名称。",
+        "qBittorrent fastresume 数据库清理工具",
+        "程序目录",
+        "qBittorrent 配置文件"
     ],
     "zt": [
         "找不到資料庫。",
@@ -789,7 +816,10 @@ _UI_TRANSLATION_ROWS = {
         "按任意鍵離開……",
         "選擇：",
         "選擇無效。",
-        "請輸入選項編號或名稱。"
+        "請輸入選項編號或名稱。",
+        "qBittorrent fastresume 資料庫清理工具",
+        "程式資料夾",
+        "qBittorrent 設定檔"
     ],
     "ja": [
         "データベースが見つかりません。",
@@ -833,7 +863,10 @@ _UI_TRANSLATION_ROWS = {
         "終了するには何かキーを押してください...",
         "選択: ",
         "無効な選択です。",
-        "番号またはオプション名を入力してください。"
+        "番号またはオプション名を入力してください。",
+        "qBittorrent fastresume データベースクリーナー",
+        "アプリケーションフォルダー",
+        "qBittorrent プロファイル"
     ],
     "ko": [
         "데이터베이스를 찾을 수 없습니다.",
@@ -877,7 +910,10 @@ _UI_TRANSLATION_ROWS = {
         "종료하려면 아무 키나 누르세요...",
         "선택: ",
         "잘못된 선택입니다.",
-        "옵션 번호 또는 이름을 입력하세요."
+        "옵션 번호 또는 이름을 입력하세요.",
+        "qBittorrent fastresume 데이터베이스 정리 도구",
+        "애플리케이션 폴더",
+        "qBittorrent 프로필"
     ],
     "ar": [
         "لم يتم العثور على قاعدة البيانات.",
@@ -921,7 +957,10 @@ _UI_TRANSLATION_ROWS = {
         "اضغط أي مفتاح للخروج...",
         "اختيار: ",
         "اختيار غير صالح.",
-        "أدخل رقم الخيار أو اسمه."
+        "أدخل رقم الخيار أو اسمه.",
+        "أداة تنظيف قاعدة بيانات fastresume في qBittorrent",
+        "مجلد التطبيق",
+        "ملف تعريف qBittorrent"
     ],
     "hi": [
         "डेटाबेस नहीं मिला।",
@@ -965,7 +1004,10 @@ _UI_TRANSLATION_ROWS = {
         "बाहर निकलने के लिए कोई भी कुंजी दबाएँ...",
         "चुनें: ",
         "अमान्य विकल्प।",
-        "विकल्प का नंबर या नाम दर्ज करें।"
+        "विकल्प का नंबर या नाम दर्ज करें।",
+        "qBittorrent fastresume डेटाबेस क्लीनर",
+        "एप्लिकेशन फ़ोल्डर",
+        "qBittorrent प्रोफ़ाइल"
     ],
     "nl": [
         "Database niet gevonden.",
@@ -1009,7 +1051,10 @@ _UI_TRANSLATION_ROWS = {
         "Druk op een toets om af te sluiten...",
         "Selecteer: ",
         "Ongeldige keuze.",
-        "Voer het nummer of de naam van een optie in."
+        "Voer het nummer of de naam van een optie in.",
+        "qBittorrent-fastresume-databaseopschoner",
+        "Programm map",
+        "qBittorrent-profiel"
     ],
     "pl": [
         "Nie znaleziono bazy danych.",
@@ -1053,7 +1098,10 @@ _UI_TRANSLATION_ROWS = {
         "Naciśnij dowolny klawisz, aby wyjść...",
         "Wybierz: ",
         "Nieprawidłowy wybór.",
-        "Wpisz numer lub nazwę opcji."
+        "Wpisz numer lub nazwę opcji.",
+        "Czyściciel bazy fastresume qBittorrent",
+        "Folder aplikacji",
+        "Profil qBittorrent"
     ],
     "tr": [
         "Veritabanı bulunamadı.",
@@ -1097,7 +1145,10 @@ _UI_TRANSLATION_ROWS = {
         "Çıkmak için herhangi bir tuşa basın...",
         "Seç: ",
         "Geçersiz seçim.",
-        "Bir seçeneğin numarasını veya adını girin."
+        "Bir seçeneğin numarasını veya adını girin.",
+        "qBittorrent fastresume veritabanı temizleyici",
+        "Uygulama klasörü",
+        "qBittorrent profili"
     ],
     "sv": [
         "Databasen hittades inte.",
@@ -1141,7 +1192,10 @@ _UI_TRANSLATION_ROWS = {
         "Tryck på valfri tangent för att avsluta...",
         "Välj: ",
         "Ogiltigt val.",
-        "Ange numret eller namnet på ett alternativ."
+        "Ange numret eller namnet på ett alternativ.",
+        "Rensare för qBittorrents fastresume-databas",
+        "Programmapp",
+        "qBittorrent-profil"
     ],
     "uk": [
         "Базу даних не знайдено.",
@@ -1185,7 +1239,10 @@ _UI_TRANSLATION_ROWS = {
         "Натисніть будь-яку клавішу для виходу...",
         "Вибір: ",
         "Неправильний вибір.",
-        "Введіть номер або назву варіанта."
+        "Введіть номер або назву варіанта.",
+        "Очищувач бази fastresume qBittorrent",
+        "Папка програми",
+        "Профіль qBittorrent"
     ],
     "cs": [
         "Databáze nebyla nalezena.",
@@ -1229,7 +1286,10 @@ _UI_TRANSLATION_ROWS = {
         "Ukončete stisknutím libovolné klávesy...",
         "Vybrat: ",
         "Neplatná volba.",
-        "Zadejte číslo nebo název možnosti."
+        "Zadejte číslo nebo název možnosti.",
+        "Čistič databáze fastresume qBittorrent",
+        "Složka aplikace",
+        "Profil qBittorrent"
     ],
     "el": [
         "Δεν βρέθηκε η βάση δεδομένων.",
@@ -1273,10 +1333,13 @@ _UI_TRANSLATION_ROWS = {
         "Πατήστε οποιοδήποτε πλήκτρο για έξοδο...",
         "Επιλογή: ",
         "Μη έγκυρη επιλογή.",
-        "Πληκτρολογήστε τον αριθμό ή το όνομα μιας επιλογής."
+        "Πληκτρολογήστε τον αριθμό ή το όνομα μιας επιλογής.",
+        "Εργαλείο καθαρισμού βάσης fastresume του qBittorrent",
+        "Φάκελος εφαρμογής",
+        "Προφίλ qBittorrent"
     ]
 }
-for _language_code, _translation_values in _UI_TRANSLATION_ROWS.items():
+for _language_code, _translation_values in _UI_TRANSLATION_ROWS.items():, _translation_values in _UI_TRANSLATION_ROWS.items():
     TRANSLATIONS[_language_code].update(dict(zip(UI_TRANSLATION_KEYS, _translation_values, strict=True)))
 del _language_code, _translation_values
 
@@ -1425,13 +1488,13 @@ def select_database(databases: list[Path]) -> Path | None:
             is_app_database = path.resolve() == app_path
         except OSError:
             is_app_database = path == app_path
-        location = "Application folder" if is_app_database else "qBittorrent profile"
+        location = translate("stage_application_folder") if is_app_database else translate("stage_profile")
         options.append(f"{location}: {path}")
 
-    print("Multiple databases found. Select the one to clean:")
+    print(translate("stage_found").format(count=len(databases)))
     try:
         index = choose_from_list(
-            "Database:",
+            translate("stage_choose"),
             options,
             initial=0,
             on_eof="cancel",
