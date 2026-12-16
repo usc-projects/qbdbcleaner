@@ -873,16 +873,16 @@ class MainQbittorrentTest(unittest.TestCase):
             self.assertEqual(self.screen_instances[-1].lines[-1], ())
             return "keep"
 
-        with mock.patch.object(self.q, "select_language"), \\
-             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \\
-             mock.patch.object(self.q, "choose_from_list", return_value=0), \\
-             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \\
-             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \\
-             mock.patch.object(self.q, "create_backup", return_value=self.backup), \\
-             mock.patch.object(self.q, "clean_database", return_value=(1, 1024, None)), \\
-             mock.patch.object(self.q, "confirm_remove_backup", side_effect=confirm), \\
-             mock.patch.object(self.q, "load_config", return_value={}), \\
-             mock.patch.object(self.q, "save_config", return_value=True), \\
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", return_value=0), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(self.q, "create_backup", return_value=self.backup), \
+             mock.patch.object(self.q, "clean_database", return_value=(1, 1024, None)), \
+             mock.patch.object(self.q, "confirm_remove_backup", side_effect=confirm), \
+             mock.patch.object(self.q, "load_config", return_value={}), \
+             mock.patch.object(self.q, "save_config", return_value=True), \
              mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=True):
             self.assertEqual(self.q._run_application(), 0)
 
