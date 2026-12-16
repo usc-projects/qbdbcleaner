@@ -69,6 +69,11 @@ platform packages after the test matrix succeeds.
 The version format is `MAJOR.MINOR.REVISION.BUILD`. The first three components
 are mirrored in `pyproject.toml`; the fourth is the release build number.
 
+## Authors
+
+- ChatGPT (OpenAI)
+- Flint 1.1 (Recursive)
+
 ## License
 
 GNU General Public License v3.0 or later. See [LICENSE](LICENSE).

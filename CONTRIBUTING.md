@@ -31,8 +31,8 @@ poetry install
    - `poetry check`
    - Validate `.github/workflows/build.yml` with a YAML parser, for example:
      `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/build.yml'))"`
-4. GitHub Actions are manual to conserve the monthly minutes budget:
-   the build workflow runs only on manual dispatch (see
+4. GitHub Actions run on pushes to `master`, version tags, pull
+   requests targeting `master`, and manual dispatch (see
    [`.github/workflows/build.yml`](.github/workflows/build.yml)).
 5. Update `CHANGELOG.md` and the `VERSION` file for user-visible changes
    (see Versioning in `AGENTS.md`).

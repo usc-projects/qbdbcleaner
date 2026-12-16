@@ -11,8 +11,9 @@
   project (`poetry.toml` sets `virtualenvs.in-project = true`).
 - Build tooling (Nuitka) is a development dependency; see `pyproject.toml`.
 - Backup removal uses `send2trash` (dev dependency).
-- Build automation lives in [`.github/workflows/build.yml`](.github/workflows/build.yml)
-  (manual dispatch only).
+- Build automation lives in [`.github/workflows/build.yml`](.github/workflows/build.yml);
+  it runs on pushes to `master`, version tags, pull requests targeting
+  `master`, and manual dispatch.
 - Make only changes required by the request; preserve existing structure and
   data.
 
