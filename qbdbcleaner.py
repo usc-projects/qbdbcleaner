@@ -1888,7 +1888,8 @@ def _menu_lines(
         else:
             lines.append(f"{marker} {opt}")
     lines.append("")
-    hint_key = "stage_hint" if sys.stdin.isatty() and sys.stdout.isatty() and _arrow_keys_available() else "stage_input_hint"
+    has_arrow_menu = sys.stdin.isatty() and sys.stdout.isatty() and (sys.platform == "win32" or _arrow_keys_available())
+    hint_key = "stage_hint" if has_arrow_menu else "stage_input_hint"
     lines.append(translate(hint_key))
     return lines
 
