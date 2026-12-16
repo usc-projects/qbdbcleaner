@@ -1033,11 +1033,12 @@ class TranslationCoverageTest(unittest.TestCase):
             missing = set(q.UI_TRANSLATION_KEYS) - set(translated)
             self.assertFalse(missing, f"{code} is missing: {sorted(missing)}")
             for key in q.UI_TRANSLATION_KEYS:
-                self.assertNotEqual(
-                    translated[key],
-                    english[key],
-                    f"{code}.{key} unexpectedly falls back to English",
-                )
+                if code != "en":
+                    self.assertNotEqual(
+                        translated[key],
+                        english[key],
+                        f"{code}.{key} unexpectedly falls back to English",
+                    )
                 expected_fields = {
                     field_name
                     for _, field_name, _, _ in string.Formatter().parse(english[key])
