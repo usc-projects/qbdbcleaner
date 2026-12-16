@@ -5,7 +5,7 @@
 **qBittorrent fastresume SQLite database cleaner**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.6.0.17-green.svg)
+![Version](https://img.shields.io/badge/version-0.6.0.18-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 Compact qBittorrent's `torrents.db` and reclaim unused SQLite pages without
@@ -34,11 +34,11 @@ Download a platform package from [GitHub Releases](https://github.com/usc-projec
 
 | Platform | Architecture | Package |
 |---|---|---|
-| Windows | x64 | `qbdbcleaner-v0.6.0.17-win-x64.zip` |
-| Windows | ARM64 | `qbdbcleaner-v0.6.0.17-win-arm64.zip` |
-| Linux | x64 | `qbdbcleaner-v0.6.0.17-linux-x64.zip` |
-| macOS | x64 (Intel) | `qbdbcleaner-v0.6.0.17-mac-x64.zip` |
-| macOS | ARM64 (Apple Silicon) | `qbdbcleaner-v0.6.0.17-mac-arm64.zip` |
+| Windows | x64 | `qbdbcleaner-v0.6.0.18-win-x64.zip` |
+| Windows | ARM64 | `qbdbcleaner-v0.6.0.18-win-arm64.zip` |
+| Linux | x64 | `qbdbcleaner-v0.6.0.18-linux-x64.zip` |
+| macOS | x64 (Intel) | `qbdbcleaner-v0.6.0.18-mac-x64.zip` |
+| macOS | ARM64 (Apple Silicon) | `qbdbcleaner-v0.6.0.18-mac-arm64.zip` |
 
 Each archive contains the single executable. On first launch, Nuitka keeps its extracted runtime files in `bin`; settings and the single-instance lock are stored in `data`. Database backups remain alongside the selected database.
 
@@ -63,7 +63,7 @@ On Windows, add `--windows-console-mode=force` and use the output name
 Every push to `master` and every pull request runs the same cross-platform
 test suite and a Nuitka onefile build check on Windows, Linux, and macOS.
 To publish a release, push a tag matching the four-part value in `VERSION`,
-for example `v0.6.0.17`. The same workflow then builds and uploads all five
+for example `v0.6.0.18`. The same workflow then builds and uploads all five
 platform packages after the test matrix succeeds.
 
 The version format is `MAJOR.MINOR.REVISION.BUILD`. The first three components

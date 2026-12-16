@@ -21,7 +21,7 @@ DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
-APP_VERSION = "0.6.0.17"
+APP_VERSION = "0.6.0.18"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
@@ -1662,7 +1662,7 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
     unavailable, it falls back to a text field: empty input means Enter and
     typing 'esc' means exit.
     """
-    if sys.stdin.isatty() and sys.stdout.isatty():
+    if _isatty(sys.stdin) and _isatty(sys.stdout):
         if sys.platform == "win32":
             try:
                 import msvcrt
@@ -1693,7 +1693,7 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
             except (ImportError, OSError, ValueError):
                 pass
 
-    fallback_tty = bool(sys.stdin.isatty() and sys.stdout.isatty())
+    fallback_tty = bool(_isatty(sys.stdin) and _isatty(sys.stdout))
     while True:
         try:
             if fallback_tty:
@@ -1874,13 +1874,41 @@ class TerminalSetupError(Exception):
     """Raised when the terminal cannot be switched to raw mode."""
 
 
+def _isatty(stream) -> bool:
+    """Return stream.isatty() when available.
+
+    Redirected input and test streams may not implement isatty().
+    """
+    try:
+        return bool(stream.isatty())
+    except AttributeError:
+        return False
+
+
+def _menu_hint_key() -> str:
+    """Return the translation key for the keyboard instructions of a menu."""
+    stdin_is_tty = _isatty(sys.stdin)
+    stdout_is_tty = _isatty(sys.stdout)
+    has_arrow_menu = stdin_is_tty and stdout_is_tty and (sys.platform == "win32" or _arrow_keys_available())
+    return "stage_hint" if has_arrow_menu else "stage_input_hint"
+
+
 def _menu_lines(
     title: str,
     options: list[str],
     current: int | None = None,
     numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> list[str]:
-    lines = title.split("\n")
+    if title_fn is not None:
+        # A dynamic heading: switch to the currently highlighted option.
+        if current is not None:
+            lines = [title_fn(current)]
+        else:
+            lines = [title]
+    else:
+        lines = title.split("\n")
     for i, opt in enumerate(options, start=1):
         marker = ">" if current is not None and i - 1 == current else " "
         if numbered:
@@ -1888,11 +1916,11 @@ def _menu_lines(
         else:
             lines.append(f"{marker} {opt}")
     lines.append("")
-    stdin_is_tty = getattr(sys.stdin, "isatty", lambda: False)()
-    stdout_is_tty = getattr(sys.stdout, "isatty", lambda: False)()
-    has_arrow_menu = stdin_is_tty and stdout_is_tty and (sys.platform == "win32" or _arrow_keys_available())
-    hint_key = "stage_hint" if has_arrow_menu else "stage_input_hint"
-    lines.append(translate(hint_key))
+    if hint_fn is not None:
+        hint_line = hint_fn(current)
+    else:
+        hint_line = translate(_menu_hint_key())
+    lines.append(hint_line)
     return lines
 
 
@@ -1961,10 +1989,19 @@ def _redraw_menu(
     current: int,
     numbered: bool,
     width: int,
+    title_fn=None,
+    hint_fn=None,
 ) -> None:
     """Redraw the padded menu frame at its saved origin in one write."""
     frame = ["\x1b[u"]
-    for line in _menu_lines(title, options, current=current, numbered=numbered):
+    for line in _menu_lines(
+        title,
+        options,
+        current=current,
+        numbered=numbered,
+        title_fn=title_fn,
+        hint_fn=hint_fn,
+    ):
         frame.extend(("\r", _fit_menu_line(line, width), "\r\n"))
     sys.stdout.write("".join(frame))
     sys.stdout.flush()
@@ -1980,7 +2017,12 @@ def _arrow_keys_available() -> bool:
 
 
 def _arrow_selection(
-    title: str, options: list[str], initial: int, numbered: bool = True
+    title: str,
+    options: list[str],
+    initial: int,
+    numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> int:
     import select
     import termios
@@ -1995,7 +2037,9 @@ def _arrow_selection(
     width = _menu_render_width()
 
     def redraw() -> None:
-        _redraw_menu(title, options, index, numbered, width)
+        _redraw_menu(
+            title, options, index, numbered, width, title_fn, hint_fn
+        )
 
     try:
         try:
@@ -2077,7 +2121,12 @@ def _enable_windows_vt():
 
 
 def _arrow_selection_windows(
-    title: str, options: list[str], initial: int, numbered: bool = True
+    title: str,
+    options: list[str],
+    initial: int,
+    numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> int:
     import msvcrt
 
@@ -2088,7 +2137,9 @@ def _arrow_selection_windows(
     width = _menu_render_width()
 
     def redraw() -> None:
-        _redraw_menu(title, options, index, numbered, width)
+        _redraw_menu(
+            title, options, index, numbered, width, title_fn, hint_fn
+        )
 
     try:
         _save_menu_origin()
@@ -2128,7 +2179,7 @@ def _input_selection(
         nonlocal menu_origin_saved
         # Keep any stage notice above the menu. On invalid input, redraw only
         # the menu area rather than erasing the notice or fixed app header.
-        if sys.stdin.isatty() and sys.stdout.isatty():
+        if _isatty(sys.stdin) and _isatty(sys.stdout):
             if menu_origin_saved:
                 sys.stdout.write("\x1b[u\x1b[J")
             else:
@@ -2178,6 +2229,8 @@ def choose_from_list(
     on_eof: str = "default",
     aliases: list[list[str]] | None = None,
     numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> int:
     """Unified menu selection.
 
@@ -2185,13 +2238,19 @@ def choose_from_list(
     arrow keys, Enter to confirm, Esc/Ctrl+C cancels.
     Otherwise falls back to a numbered text menu; on_eof controls
     EOF/empty behavior ("default" -> return initial, "cancel" -> raise).
+    title_fn and hint_fn, when given, drive the heading and the
+    keyboard-instruction line from the currently highlighted option.
     """
-    if sys.stdin.isatty() and sys.stdout.isatty():
+    if _isatty(sys.stdin) and _isatty(sys.stdout):
         try:
             if sys.platform == "win32":
-                return _arrow_selection_windows(title, options, initial, numbered)
+                return _arrow_selection_windows(
+                    title, options, initial, numbered, title_fn, hint_fn
+                )
             if _arrow_keys_available():
-                return _arrow_selection(title, options, initial, numbered)
+                return _arrow_selection(
+                    title, options, initial, numbered, title_fn, hint_fn
+                )
         except KeyboardInterrupt:
             raise SelectionCancelled()
         except TerminalSetupError:
@@ -2230,7 +2289,7 @@ def confirm_remove_backup(backup: Path) -> str:
         lang, LANGUAGE_BACKUP_OPTIONS[TRANSLATION_FALLBACK]
     )
     options = list(labels)
-    numbered = not (sys.stdin.isatty() and _arrow_keys_available())
+    numbered = not (_isatty(sys.stdin) and _arrow_keys_available())
     try:
         index = choose_from_list(
             translate("delete_backup_prompt"),
@@ -2275,6 +2334,28 @@ def language_options() -> list[str]:
     return options
 
 
+def _language_selection_title(options: list[str], current: int | None) -> str:
+    """Heading for the language selection: the highlighted option's name."""
+    if current is not None and 0 <= current < len(options):
+        return options[current]
+    return options[0] if options else ""
+
+
+def _language_selection_hint(options: list[str], current: int | None) -> str:
+    """Keyboard instructions for the language of the highlighted option."""
+    if current is not None and 0 <= current < len(options):
+        code = LANGUAGE_CHOICES[current][0]
+    else:
+        code = TRANSLATION_FALLBACK
+    messages = TRANSLATIONS.get(code)
+    if not messages:
+        messages = TRANSLATIONS[TRANSLATION_FALLBACK]
+    key = _menu_hint_key()
+    if key in messages:
+        return messages[key]
+    return TRANSLATIONS[TRANSLATION_FALLBACK][key]
+
+
 def select_language() -> str:
     global _ACTIVE_LANGUAGE
     config = load_config()
@@ -2302,6 +2383,8 @@ def select_language() -> str:
         on_eof="default",
         aliases=aliases,
         numbered=False,
+        title_fn=lambda current: _language_selection_title(options, current),
+        hint_fn=lambda current: _language_selection_hint(options, current),
     )
     lang = LANGUAGE_CHOICES[index][0]
     _ACTIVE_LANGUAGE = lang
@@ -2334,7 +2417,7 @@ def build_date() -> str:
 class ApplicationScreen:
     """Persistent application header with a replaceable stage area."""
     def __init__(self):
-        self.interactive = bool(sys.stdin.isatty() and sys.stdout.isatty())
+        self.interactive = bool(_isatty(sys.stdin) and _isatty(sys.stdout))
         self.show_header()
 
     def show_header(self):
@@ -2376,11 +2459,16 @@ def format_bytes(value: int) -> str:
 
 
 def _run_application() -> int:
+    # Load or run the language selection first, so the saved language is
+    # active before the ApplicationScreen header renders its localized
+    # subtitle.
+    try:
+        select_language()
+    except SelectionCancelled:
+        # The first-run language selection was cancelled; nothing was saved.
+        return 0
     screen = ApplicationScreen()
     try:
-        # Language selection is the first screen; its menu already has a title.
-        select_language()
-
         # 0b. Visible database discovery stage.
         screen.show(translate("stage_search"))
         databases = find_databases()

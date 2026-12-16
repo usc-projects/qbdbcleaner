@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0.18]
+
+### Fixed
+
+- The first-run language menu heading and keyboard instructions now follow the currently highlighted language; language names in the list keep their native names.
+- The saved language is loaded and activated before the application header is rendered, so the localized header subtitle matches the selected language.
+
 ## [0.6.0.17]
 
 ### Fixed

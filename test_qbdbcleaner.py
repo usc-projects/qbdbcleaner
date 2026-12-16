@@ -1210,7 +1210,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
                 "Pick:", ["A", "B"], initial=0, numbered=False
             )
         self.assertEqual(idx, 0)
-        sel.assert_called_once_with("Pick:", ["A", "B"], 0, False)
+        sel.assert_called_once_with("Pick:", ["A", "B"], 0, False, None, None)
 
     def test_numbered_passed_to_windows_backend(self):
         fake_stdin = mock.Mock()
@@ -1224,7 +1224,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
                 "Pick:", ["A", "B"], initial=0, numbered=False
             )
         self.assertEqual(idx, 0)
-        win.assert_called_once_with("Pick:", ["A", "B"], 0, False)
+        win.assert_called_once_with("Pick:", ["A", "B"], 0, False, None, None)
 
 
 class SelectLanguagePromptTest(unittest.TestCase):
@@ -1258,6 +1258,193 @@ class SelectLanguagePromptTest(unittest.TestCase):
             self.assertEqual(self.q.select_language(), new_code)
             saved = json.loads(self.cfg.read_text(encoding="utf-8"))
             self.assertEqual(saved["language"], new_code)
+
+
+class LanguageSelectionDynamicTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_language_selection_title_follows_highlight(self):
+        options = self.q.language_options()
+        self.assertEqual(self.q._language_selection_title(options, 1), options[1])
+        self.assertEqual(self.q._language_selection_title(options, None), options[0])
+
+    def test_language_selection_hint_follows_highlight(self):
+        options = self.q.language_options()
+        key = self.q._menu_hint_key()
+        self.assertEqual(
+            self.q._language_selection_hint(options, 1),
+            self.q.TRANSLATIONS["ru"][key],
+        )
+
+    def test_menu_lines_dynamic_heading_and_hint(self):
+        q = self.q
+        options = q.language_options()
+        lines = q._menu_lines(
+            "Choose preferred language:",
+            options,
+            current=1,
+            numbered=False,
+            title_fn=lambda cur: q._language_selection_title(options, cur),
+            hint_fn=lambda cur: q._language_selection_hint(options, cur),
+        )
+        # The heading switches to the highlighted language.
+        self.assertEqual(lines[0], options[1])
+        # Language names in the list keep their native names.
+        self.assertIn(options[0], lines[1])
+        self.assertIn(options[1], lines[2])
+        # The keyboard instructions below the list follow the highlight.
+        self.assertEqual(lines[-1], q._language_selection_hint(options, 1))
+
+    def test_select_language_passes_dynamic_title_and_hint(self):
+        import tempfile
+        from pathlib import Path
+        tmp = tempfile.mkdtemp()
+        cfg = Path(tmp) / "qbdbcleaner.json"
+        self.q.config_path = lambda: cfg
+        with mock.patch.object(self.q, "choose_from_list", return_value=0) as choose:
+            self.q.select_language()
+        kwargs = choose.call_args.kwargs
+        self.assertIn("title_fn", kwargs)
+        self.assertIn("hint_fn", kwargs)
+        options = self.q.language_options()
+        self.assertEqual(kwargs["title_fn"](1), options[1])
+        key = self.q._menu_hint_key()
+        self.assertEqual(
+            kwargs["hint_fn"](1), self.q.TRANSLATIONS["ru"][key]
+        )
+
+    def test_menu_lines_tolerates_streams_without_isatty(self):
+        class NoIsatty:
+            pass
+
+        with mock.patch("sys.stdin", NoIsatty()), \
+             mock.patch("sys.stdout", io.StringIO()):
+            lines = self.q._menu_lines("Pick:", ["A"])
+        self.assertEqual(lines[0], "Pick:")
+        self.assertEqual(lines[-1], self.q.TRANSLATIONS["en"]["stage_input_hint"])
+
+
+    def test_redraw_menu_uses_dynamic_title_and_hint(self):
+        q = self.q
+        options = q.language_options()
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            q._redraw_menu(
+                "Choose preferred language:",
+                options,
+                current=1,
+                numbered=False,
+                width=100,
+                title_fn=lambda cur: q._language_selection_title(options, cur),
+                hint_fn=lambda cur: q._language_selection_hint(options, cur),
+            )
+        text = out.getvalue()
+        # The heading switches to the highlighted language.
+        self.assertIn(options[1], text)
+        # The option list keeps native names.
+        self.assertIn(options[0], text)
+        # The hint below the list follows the highlighted language.
+        key = q._menu_hint_key()
+        self.assertIn(q.TRANSLATIONS["ru"][key], text)
+
+    def test_choose_from_list_passes_dynamic_title_and_hint_to_posix_backend(self):
+        q = self.q
+        fake_stdin = mock.Mock()
+        fake_stdin.isatty.return_value = True
+        options = ["A", "B"]
+        title_fn = lambda cur: options[cur]
+        hint_fn = lambda cur: "HINT"
+        with mock.patch("sys.stdin", fake_stdin), \
+             mock.patch("sys.platform", "linux"), \
+             mock.patch("sys.stdout", FakeStdout()), \
+             mock.patch.object(q, "_arrow_keys_available", return_value=True), \
+             mock.patch.object(q, "_arrow_selection") as sel:
+            sel.return_value = 0
+            idx = q.choose_from_list(
+                "Pick:", options, initial=0, numbered=False,
+                title_fn=title_fn, hint_fn=hint_fn,
+            )
+        self.assertEqual(idx, 0)
+        self.assertEqual(
+            sel.call_args.args,
+            ("Pick:", options, 0, False, title_fn, hint_fn),
+        )
+
+
+class RunApplicationOrderTest(unittest.TestCase):
+    def test_select_language_runs_before_screen_creation(self):
+        q = load_module()
+        calls = []
+
+        class FakeScreen:
+            def __init__(self):
+                calls.append("screen")
+
+            def show(self, *lines):
+                pass
+
+            def finish(self, *lines):
+                pass
+
+        with mock.patch.object(
+            q, "select_language", side_effect=lambda: calls.append("lang")
+        ), \
+             mock.patch.object(q, "ApplicationScreen", FakeScreen), \
+             mock.patch.object(q, "find_databases", return_value=[]):
+            q._run_application()
+        self.assertEqual(calls, ["lang", "screen"])
+
+    def test_saved_language_is_active_before_header(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        q = load_module()
+        tmp = tempfile.mkdtemp()
+        cfg = Path(tmp) / "qbdbcleaner.json"
+        cfg.write_text(json.dumps({"language": "ru"}), encoding="utf-8")
+        q.config_path = lambda: cfg
+        self.assertEqual(q.select_language(), "ru")
+        self.assertEqual(q._ACTIVE_LANGUAGE, "ru")
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            q.ApplicationScreen().show_header()
+        self.assertIn(q.TRANSLATIONS["ru"]["app_subtitle"], out.getvalue())
+
+
+class ArrowSelectionDynamicTitleTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def fake_posix_modules(self):
+        termios = mock.Mock()
+        termios.TCSADRAIN = 1
+        termios.tcgetattr.return_value = object()
+        tty = mock.Mock()
+        return termios, tty
+
+    def test_redraw_uses_dynamic_heading_and_hint(self):
+        q = self.q
+        termios, tty = self.fake_posix_modules()
+        out = io.StringIO()
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin(["\r"])):
+                with mock.patch("sys.stdout", out):
+                    idx = q._arrow_selection(
+                        "Pick:",
+                        ["A", "B"],
+                        1,
+                        False,
+                        title_fn=lambda cur: f"H{cur}",
+                        hint_fn=lambda cur: f"hint{cur}",
+                    )
+        self.assertEqual(idx, 1)
+        text = out.getvalue()
+        # The heading follows the currently highlighted option.
+        self.assertIn("H1", text)
+        # The keyboard instructions follow the same index.
+        self.assertIn("hint1", text)
+
 
 if __name__ == "__main__":
     unittest.main()
