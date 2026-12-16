@@ -2446,7 +2446,7 @@ def _run_application() -> int:
         except Exception as exc:
             screen.finish(
                 translate("stage_backup_failed"),
-                f"Бэкап: {backup}",
+                translate("stage_backup_location").format(path=backup),
                 str(exc),
             )
             return 1
