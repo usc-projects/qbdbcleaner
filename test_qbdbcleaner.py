@@ -1399,6 +1399,16 @@ class RunApplicationOrderTest(unittest.TestCase):
             q._run_application()
         self.assertEqual(calls, ["lang", "screen"])
 
+    def test_language_selection_cancel_exits_before_screen(self):
+        q = load_module()
+        with mock.patch.object(
+            q, "select_language", side_effect=q.SelectionCancelled
+        ), \
+             mock.patch.object(q, "ApplicationScreen") as Screen:
+            result = q._run_application()
+        self.assertEqual(result, 0)
+        Screen.assert_not_called()
+
     def test_saved_language_is_active_before_header(self):
         import json
         import tempfile
