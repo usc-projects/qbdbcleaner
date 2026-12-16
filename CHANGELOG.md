@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Fixed the generated translation merge loop; the application now starts and all supported language tables load.
+- Menu and input handling no longer require stdin and stdout to have an `isatty` method; redirected input and test streams are handled safely.
 - The first-run language menu heading and keyboard instructions now follow the currently highlighted language; language names in the list keep their native names.
 - The saved language is loaded and activated before the application header is rendered, so the localized header subtitle matches the selected language.
 
