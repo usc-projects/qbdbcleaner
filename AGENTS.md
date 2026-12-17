@@ -1,70 +1,51 @@
-# qbdbcleaner Project Instructions
+# Instructions for Coding Agents
 
-## Language
+This file contains instructions specifically for automated coding agents.
+Project-wide principles, contribution rules, verification commands, versioning,
+and changelog policy are defined in `CONTRIBUTING.md`. Follow that document;
+do not duplicate or redefine its rules here.
 
-- Keep agent-facing and navigation files such as `AGENTS.md` and `README.md`
-  in English for clarity and brevity.
+## Before starting work
 
-## General
+1. Read `CONTRIBUTING.md` before making changes.
+2. Read `README.md` to understand the product and its documented behaviour.
+3. Read only the documentation pages relevant to the assigned task.
+4. Inspect the repository state: current branch, working-tree changes, recent
+   commits, configured remotes, and the pull request target when applicable.
+   Do not guess branch or remote names.
+5. Preserve all pre-existing work. Do not discard, overwrite, reset, or reformat
+   unrelated changes.
 
-- The project is Python and uses Poetry; the virtual environment is created in
-  project (`poetry.toml` sets `virtualenvs.in-project = true`).
-- Build tooling (Nuitka) is a development dependency; see `pyproject.toml`.
-- Backup removal uses `send2trash` (dev dependency).
-- Build automation lives in [`.github/workflows/build.yml`](.github/workflows/build.yml)
-  (manual dispatch only).
-- Make only changes required by the request; preserve existing structure and
-  data.
+## While working
 
-## Versioning
+- Keep changes within the requested scope. Do not introduce unrelated
+  refactoring, dependencies, features, or documentation changes.
+- Follow the shared project principles and policies in `CONTRIBUTING.md`.
+- Add or update tests for changed behaviour. Keep regression tests for defects
+  that have been fixed.
+- Update `CHANGELOG.md` and version metadata only as required by the task and
+  exactly as specified in `CONTRIBUTING.md`. Do not invent a separate
+  versioning or changelog convention.
+- Keep `README.md` user-facing. Do not put agent instructions, private
+  environment details, internal workflow notes, or development policy there.
+- Do not add an agent or model's name to authorship credits, contributor lists,
+  package metadata, or program information unless the maintainer explicitly
+  requests it. Do not alter existing authorship credits without that request.
 
-- The version is set in the `VERSION` file in the `MAJOR.MINOR.REVISION.BUILD`
-  format.
-- Version increments are a manual step; the version changes only when
-  application code changes.
-- `README.md` contains a version badge.
-- The version heading in `CHANGELOG.md` must match `VERSION` exactly.
+## Git and release boundaries
 
-## Changelog rules
+- Work on the task branch or existing pull-request branch specified for the
+  task. Do not redirect changes to `master`.
+- Verify the actual remote and branch before pushing; never infer them from
+  their names or from the machine being used.
+- Do not force-push, merge a pull request, create a release tag, or publish a
+  release unless the maintainer explicitly requests that action.
 
-- `CHANGELOG.md` is release history only. Keep agent instructions and
-  maintenance rules in this file (`AGENTS.md`), not in the changelog.
-- Add user-visible changes under the version currently recorded in `VERSION`.
-  Create that version section at the top of the history if it does not exist.
-- Do not add an `Unreleased` section. This project records changes directly
-  under its manually maintained version.
-- Use only these category headings, and include a category only when it has
-  entries:
-  - `Added` — new user-facing functionality.
-  - `Changed` — changes to existing user-facing behavior or interface.
-  - `Fixed` — user-visible bug fixes.
-  - `Removed` — removed user-facing functionality.
-  - `Security` — user-relevant security fixes or changes.
-- Write concise, user-facing entries. Describe the observable change and,
-  where useful, its practical effect. Use one logical change per bullet.
-- Include only changes that affect users: functionality, behavior, interface,
-  compatibility, installation, or documented usage.
-- Do not list internal refactoring, code rearrangement, test-only changes,
-  dependency maintenance, or build-system changes unless they affect users.
-- Do not add a bullet merely saying that the version was bumped; the version
-  heading already records it.
-- Preserve all previous version sections. Never rewrite or remove historical
-  entries while adding a new release entry.
-- Do not invent changes. If a user-visible change cannot be established, ask
-  for clarification rather than guessing.
-- The release workflow publishes the matching version section as the GitHub
-  Release notes. Keep that section complete and suitable for users.
+## Verification and handoff
 
-## Workflow for agents
-
-1. Read `README.md`, this file, and the relevant `docs/` page.
-2. Make the smallest coherent change.
-3. Add/adjust unit tests near the code.
-4. Run the checks above.
-5. Update `CHANGELOG.md` for user-visible changes. Update `VERSION` only
-   when a version increment is explicitly part of the task or release process.
-6. Ensure the changelog section matches `VERSION` and contains all user-visible
-   changes for that release.
-7. Report what changed and what was verified.
-8. Mention yourself as a contributor in appropriate section of `README.md`
-   and program information.
+- Run the applicable local checks listed in `CONTRIBUTING.md`.
+- Inspect GitHub Actions for the exact final commit being reported.
+- A skipped, cancelled, pending, or missing check is not a successful check.
+  Report each platform's result accurately.
+- In the final report, state what changed, the final commit SHA, the checks
+  actually run and their results, and anything that remains unverified.

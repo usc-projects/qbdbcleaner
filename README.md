@@ -2,15 +2,15 @@
 
 # qbdbcleaner
 
-**qBittorrent fastresume SQLite database cleaner**
+**An interactive qBittorrent fastresume SQLite database cleaner**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.6.0.16-green.svg)
+![Version](https://img.shields.io/badge/version-0.6.5.21-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 Compact qBittorrent's `torrents.db` and reclaim unused SQLite pages without
-removing the active torrent list.
-
+harming the active torrent list. Keeps you safe by clearing remaining pages of database,
+which may still contain working data from previously deleted torrents.
 </div>
 
 ---
@@ -30,17 +30,18 @@ The cleaner does not delete torrent records. It compacts the selected SQLite dat
 
 ## Download
 
-Download a platform package from [GitHub Releases](https://github.com/usc-projects/qbdbcleaner/releases).
+Prebuilt packages are published to [GitHub Releases](https://github.com/usc-projects/qbdbcleaner/releases) for these native targets:
 
 | Platform | Architecture | Package |
 |---|---|---|
-| Windows | x64 | `qbdbcleaner-v0.6.0.16-win-x64.zip` |
-| Windows | ARM64 | `qbdbcleaner-v0.6.0.16-win-arm64.zip` |
-| Linux | x64 | `qbdbcleaner-v0.6.0.16-linux-x64.zip` |
-| macOS | x64 (Intel) | `qbdbcleaner-v0.6.0.16-mac-x64.zip` |
-| macOS | ARM64 (Apple Silicon) | `qbdbcleaner-v0.6.0.16-mac-arm64.zip` |
+| Windows | x64 | `qbdbcleaner-v<version>-win-x64.zip` |
+| Windows | ARM64 | `qbdbcleaner-v<version>-win-arm64.zip` |
+| Linux | x64 | `qbdbcleaner-v<version>-linux-x64.zip` |
+| macOS | x64 (Intel) | `qbdbcleaner-v<version>-mac-x64.zip` |
+| macOS | ARM64 (Apple Silicon) | `qbdbcleaner-v<version>-mac-arm64.zip` |
 
-Each archive contains the single executable. On first launch, Nuitka keeps its extracted runtime files in `bin`; settings and the single-instance lock are stored in `data`. Database backups remain alongside the selected database.
+Each archive contains the single executable. On first launch, Nuitka keeps its extracted runtime files in `bin`;
+settings and the single-instance lock are stored in `data`. Database backups remain alongside the selected database.
 
 ## Build from source
 
@@ -58,17 +59,12 @@ poetry run python -m nuitka --onefile --onefile-cache-mode=cached \
 On Windows, add `--windows-console-mode=force` and use the output name
 `qbdbcleaner.exe`.
 
-## Continuous integration and releases
+## Authors
 
-Every push to `master` and every pull request runs the same cross-platform
-test suite and a Nuitka onefile build check on Windows, Linux, and macOS.
-To publish a release, push a tag matching the four-part value in `VERSION`,
-for example `v0.6.0.16`. The same workflow then builds and uploads all five
-platform packages after the test matrix succeeds.
-
-The version format is `MAJOR.MINOR.REVISION.BUILD`. The first three components
-are mirrored in `pyproject.toml`; the fourth is the release build number.
+- ChatGPT (OpenAI)
+- Flint 1.1 (Recursive)
 
 ## License
 
-GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
+qbdbcleaner is free software, licensed under the **GNU General Public License v3.0
+or later**. See [`LICENSE`](LICENSE).

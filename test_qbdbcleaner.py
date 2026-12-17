@@ -43,8 +43,8 @@ class MenuRenderingTest(unittest.TestCase):
         self.assertIn("  3. Three", lines[3])
         self.assertEqual(lines[4], "")
         self.assertIn(
-            "Use arrow keys to move, Enter to confirm, Esc to exit.",
             lines[5],
+            {self.q.translate("stage_hint"), self.q.translate("stage_input_hint")},
         )
 
     def test_menu_lines_without_current_has_no_marker(self):
@@ -111,7 +111,7 @@ class ChooseFromListTest(unittest.TestCase):
 
     def test_backup_option_alias(self):
         set_input(["Да"])
-        labels = self.q.LANGUAGE_BACKUP_OPTIONS["ru"]
+        labels = [self.q.TRANSLATIONS["ru"][key] for key in self.q.BACKUP_OPTION_KEYS]
         options = [f"{i}. {label}" for i, label in enumerate(labels, start=1)]
         aliases = [[label] for label in labels]
         idx = self.q.choose_from_list(
@@ -797,8 +797,12 @@ class QbittorrentIsRunningTest(unittest.TestCase):
     def test_psutil_iteration_error_raises(self):
         fake = FakePsutil(error=RuntimeError("boom"))
         with mock.patch.dict(sys.modules, {"psutil": fake}):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError) as ctx:
                 self.q.qbittorrent_is_running()
+        self.assertEqual(
+            str(ctx.exception),
+            self.q.translate("qbittorrent_check_failed"),
+        )
 
     def test_psutil_bad_proc_info_is_skipped(self):
         fake = FakePsutil([BadInfoProc(), FakePsutilProc("other.exe")])
@@ -865,6 +869,26 @@ class MainQbittorrentTest(unittest.TestCase):
         displayed = [line for screen in self.screen_instances for group in screen.lines for line in group]
         self.assertTrue(any("Database cleaned successfully." in line for line in displayed))
         self.assertTrue(any("Space reclaimed:" in line for line in displayed))
+
+    def test_backup_prompt_clears_results_before_showing_menu(self):
+        usage = type("Usage", (), {"free": 10 * 1024**3})()
+
+        def confirm(_backup):
+            self.assertEqual(self.screen_instances[-1].lines[-1], ())
+            return "keep"
+
+        with mock.patch.object(self.q, "select_language"), \
+             mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
+             mock.patch.object(self.q, "choose_from_list", return_value=0), \
+             mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
+             mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(self.q, "create_backup", return_value=self.backup), \
+             mock.patch.object(self.q, "clean_database", return_value=(1, 1024, None)), \
+             mock.patch.object(self.q, "confirm_remove_backup", side_effect=confirm), \
+             mock.patch.object(self.q, "load_config", return_value={}), \
+             mock.patch.object(self.q, "save_config", return_value=True), \
+             mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=True):
+            self.assertEqual(self.q._run_application(), 0)
 
     def test_profile_database_running_returns_to_selection(self):
         selections = [0, 0]
@@ -1002,14 +1026,41 @@ class WaitForSpaceActionTest(unittest.TestCase):
             self.assertFalse(self.q.wait_for_enter_or_escape("retry: "))
 
 
-class TranslateFallbackTest(unittest.TestCase):
-    def test_missing_key_falls_back_to_english(self):
+class TranslationCoverageTest(unittest.TestCase):
+    def test_every_screen_message_is_translated_for_every_supported_language(self):
+        import string
+
         q = load_module()
+        english = q.TRANSLATIONS["en"]
+        for code, _name in q.LANGUAGE_CHOICES:
+            translated = q.TRANSLATIONS[code]
+            self.assertEqual(
+                set(translated),
+                set(english),
+                f"{code} translation keys differ from English",
+            )
+            for key in english:
+                expected_fields = {
+                    field_name
+                    for _, field_name, _, _ in string.Formatter().parse(english[key])
+                    if field_name
+                }
+                actual_fields = {
+                    field_name
+                    for _, field_name, _, _ in string.Formatter().parse(translated[key])
+                    if field_name
+                }
+                self.assertEqual(actual_fields, expected_fields, f"{code}.{key} placeholders")
+            self.assertFalse(
+                translated["delete_backup_prompt"].startswith("\n"),
+                f"{code} backup prompt starts with an unwanted blank line",
+            )
+
+    def test_missing_legacy_key_still_uses_english_fallback(self):
+        q = load_module()
+        q.TRANSLATIONS["en"]["test_fallback_key"] = "English fallback"
         q._ACTIVE_LANGUAGE = "ru"
-        self.assertEqual(
-            q.translate("qbittorrent_check_failed"),
-            "Unable to determine whether qBittorrent is running.",
-        )
+        self.assertEqual(q.translate("test_fallback_key"), "English fallback")
 
 
 class WindowsVtEnableTest(unittest.TestCase):
@@ -1160,7 +1211,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
                 "Pick:", ["A", "B"], initial=0, numbered=False
             )
         self.assertEqual(idx, 0)
-        sel.assert_called_once_with("Pick:", ["A", "B"], 0, False)
+        sel.assert_called_once_with("Pick:", ["A", "B"], 0, False, None, None)
 
     def test_numbered_passed_to_windows_backend(self):
         fake_stdin = mock.Mock()
@@ -1174,7 +1225,7 @@ class ChooseFromListDispatchTest(unittest.TestCase):
                 "Pick:", ["A", "B"], initial=0, numbered=False
             )
         self.assertEqual(idx, 0)
-        win.assert_called_once_with("Pick:", ["A", "B"], 0, False)
+        win.assert_called_once_with("Pick:", ["A", "B"], 0, False, None, None)
 
 
 class SelectLanguagePromptTest(unittest.TestCase):
@@ -1191,7 +1242,7 @@ class SelectLanguagePromptTest(unittest.TestCase):
         with mock.patch("sys.stdout", out):
             self.q.select_language()
         text = out.getvalue()
-        self.assertIn("Choose language (press Enter for English):", text)
+        self.assertIn("Choose preferred language:", text)
         self.assertIn("English (default)", text)
         self.assertNotIn("en -", text)
         self.assertNotIn("zh -", text)
@@ -1208,6 +1259,253 @@ class SelectLanguagePromptTest(unittest.TestCase):
             self.assertEqual(self.q.select_language(), new_code)
             saved = json.loads(self.cfg.read_text(encoding="utf-8"))
             self.assertEqual(saved["language"], new_code)
+
+
+class LanguageSelectionDynamicTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_language_selection_title_is_translated_for_highlight(self):
+        options = self.q.language_options()
+        self.assertEqual(
+            self.q._language_selection_title(options, 1),
+            self.q.TRANSLATIONS["ru"]["language_selection_prompt"],
+        )
+        self.assertNotEqual(
+            self.q._language_selection_title(options, 1),
+            options[1],
+            "The heading must translate the prompt, not replace it with the language name.",
+        )
+        self.assertEqual(
+            self.q._language_selection_title(options, None),
+            self.q.TRANSLATIONS["en"]["language_selection_prompt"],
+        )
+
+    def test_every_offered_language_has_a_native_prompt_translation(self):
+        q = self.q
+        offered = {code for code, _name in q.LANGUAGE_CHOICES}
+        self.assertEqual(set(q.TRANSLATIONS), offered)
+        english = q.TRANSLATIONS["en"]["language_selection_prompt"]
+        for code in offered:
+            prompt = q.TRANSLATIONS[code]["language_selection_prompt"]
+            self.assertTrue(prompt.strip(), code)
+            if code != "en":
+                self.assertNotEqual(prompt, english, code)
+
+    def test_language_selection_hint_follows_highlight(self):
+        options = self.q.language_options()
+        key = self.q._menu_hint_key()
+        self.assertEqual(
+            self.q._language_selection_hint(options, 1),
+            self.q.TRANSLATIONS["ru"][key],
+        )
+
+    def test_menu_lines_dynamic_heading_and_hint(self):
+        q = self.q
+        options = q.language_options()
+        lines = q._menu_lines(
+            "Choose preferred language:",
+            options,
+            current=1,
+            numbered=False,
+            title_fn=lambda cur: q._language_selection_title(options, cur),
+            hint_fn=lambda cur: q._language_selection_hint(options, cur),
+        )
+        # The prompt is translated into the highlighted language.
+        self.assertEqual(lines[0], q.TRANSLATIONS["ru"]["language_selection_prompt"])
+        self.assertNotEqual(lines[0], options[1])
+        # Language names in the list keep their native names.
+        self.assertIn(options[0], lines[1])
+        self.assertIn(options[1], lines[2])
+        # The keyboard instructions below the list follow the highlight.
+        self.assertEqual(lines[-1], q._language_selection_hint(options, 1))
+
+    def test_select_language_passes_dynamic_title_and_hint(self):
+        import tempfile
+        from pathlib import Path
+        tmp = tempfile.mkdtemp()
+        cfg = Path(tmp) / "qbdbcleaner.json"
+        self.q.config_path = lambda: cfg
+        with mock.patch.object(self.q, "choose_from_list", return_value=0) as choose:
+            self.q.select_language()
+        kwargs = choose.call_args.kwargs
+        self.assertIn("title_fn", kwargs)
+        self.assertIn("hint_fn", kwargs)
+        options = self.q.language_options()
+        self.assertEqual(
+            kwargs["title_fn"](1), self.q.TRANSLATIONS["ru"]["language_selection_prompt"]
+        )
+        key = self.q._menu_hint_key()
+        self.assertEqual(
+            kwargs["hint_fn"](1), self.q.TRANSLATIONS["ru"][key]
+        )
+
+    def test_menu_lines_tolerates_streams_without_isatty(self):
+        class NoIsatty:
+            pass
+
+        with mock.patch("sys.stdin", NoIsatty()), \
+             mock.patch("sys.stdout", io.StringIO()):
+            lines = self.q._menu_lines("Pick:", ["A"])
+        self.assertEqual(lines[0], "Pick:")
+        self.assertEqual(lines[-1], self.q.TRANSLATIONS["en"]["stage_input_hint"])
+
+
+class MenuDynamicRenderingTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def test_redraw_menu_uses_dynamic_title_and_hint(self):
+        q = self.q
+        options = q.language_options()
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            q._redraw_menu(
+                "Choose preferred language:",
+                options,
+                current=1,
+                numbered=False,
+                width=100,
+                title_fn=lambda cur: q._language_selection_title(options, cur),
+                hint_fn=lambda cur: q._language_selection_hint(options, cur),
+            )
+        text = out.getvalue()
+        # The heading switches to the highlighted language.
+        self.assertIn(q.TRANSLATIONS["ru"]["language_selection_prompt"], text)
+        # The option list keeps native names.
+        self.assertIn(options[0], text)
+        # The hint below the list follows the highlighted language.
+        key = q._menu_hint_key()
+        self.assertIn(q.TRANSLATIONS["ru"][key], text)
+
+    def test_choose_from_list_passes_dynamic_title_and_hint_to_posix_backend(self):
+        q = self.q
+        fake_stdin = mock.Mock()
+        fake_stdin.isatty.return_value = True
+        options = ["A", "B"]
+        title_fn = lambda cur: options[cur]
+        hint_fn = lambda cur: "HINT"
+        with mock.patch("sys.stdin", fake_stdin), \
+             mock.patch("sys.platform", "linux"), \
+             mock.patch("sys.stdout", FakeStdout()), \
+             mock.patch.object(q, "_arrow_keys_available", return_value=True), \
+             mock.patch.object(q, "_arrow_selection") as sel:
+            sel.return_value = 0
+            idx = q.choose_from_list(
+                "Pick:", options, initial=0, numbered=False,
+                title_fn=title_fn, hint_fn=hint_fn,
+            )
+        self.assertEqual(idx, 0)
+        self.assertEqual(
+            sel.call_args.args,
+            ("Pick:", options, 0, False, title_fn, hint_fn),
+        )
+
+
+class RunApplicationOrderTest(unittest.TestCase):
+    def test_select_language_runs_before_screen_creation(self):
+        q = load_module()
+        calls = []
+
+        class FakeScreen:
+            def __init__(self):
+                calls.append("screen")
+
+            def show(self, *lines):
+                pass
+
+            def finish(self, *lines):
+                pass
+
+        with mock.patch.object(
+            q, "select_language", side_effect=lambda: calls.append("lang")
+        ), \
+             mock.patch.object(q, "ApplicationScreen", FakeScreen), \
+             mock.patch.object(q, "find_databases", return_value=[]):
+            q._run_application()
+        self.assertEqual(calls, ["lang", "screen"])
+
+    def test_language_selection_cancel_exits_before_screen(self):
+        q = load_module()
+        with mock.patch.object(
+            q, "select_language", side_effect=q.SelectionCancelled
+        ), \
+             mock.patch.object(q, "ApplicationScreen") as Screen:
+            result = q._run_application()
+        self.assertEqual(result, 0)
+        Screen.assert_not_called()
+
+    def test_saved_language_is_active_before_header(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        q = load_module()
+        tmp = tempfile.mkdtemp()
+        cfg = Path(tmp) / "qbdbcleaner.json"
+        cfg.write_text(json.dumps({"language": "ru"}), encoding="utf-8")
+        q.config_path = lambda: cfg
+        self.assertEqual(q.select_language(), "ru")
+        self.assertEqual(q._ACTIVE_LANGUAGE, "ru")
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            q.ApplicationScreen().show_header()
+        self.assertIn(q.TRANSLATIONS["ru"]["app_subtitle"], out.getvalue())
+
+
+class ApplicationScreenStartupTest(unittest.TestCase):
+    def test_constructor_resets_first_run_menu_before_header(self):
+        q = load_module()
+        out = io.StringIO()
+        out.write("first-run language menu output" + chr(10))
+
+        with (
+            mock.patch.object(q, "_isatty", return_value=True),
+            mock.patch("sys.stdout", out),
+        ):
+            q.ApplicationScreen()
+
+        rendered = out.getvalue()
+        reset = rendered.rfind("\x1b[H\x1b[2J")
+        self.assertGreater(reset, rendered.index("first-run language menu output"))
+        self.assertTrue(
+            rendered[reset:].startswith("\x1b[H\x1b[2Jqbdbcleaner v"),
+            "The application header must be rendered at the reset cursor position.",
+        )
+
+
+class ArrowSelectionDynamicTitleTest(unittest.TestCase):
+    def setUp(self):
+        self.q = load_module()
+
+    def fake_posix_modules(self):
+        termios = mock.Mock()
+        termios.TCSADRAIN = 1
+        termios.tcgetattr.return_value = object()
+        tty = mock.Mock()
+        return termios, tty
+
+    def test_redraw_uses_dynamic_heading_and_hint(self):
+        q = self.q
+        termios, tty = self.fake_posix_modules()
+        out = io.StringIO()
+        with mock.patch.dict(sys.modules, {"termios": termios, "tty": tty}):
+            with mock.patch("sys.stdin", FakeStdin(["\r"])):
+                with mock.patch("sys.stdout", out):
+                    idx = q._arrow_selection(
+                        "Pick:",
+                        ["A", "B"],
+                        1,
+                        False,
+                        title_fn=lambda cur: f"H{cur}",
+                        hint_fn=lambda cur: f"hint{cur}",
+                    )
+        self.assertEqual(idx, 1)
+        text = out.getvalue()
+        # The heading follows the currently highlighted option.
+        self.assertIn("H1", text)
+        # The keyboard instructions follow the same index.
+        self.assertIn("hint1", text)
+
 
 if __name__ == "__main__":
     unittest.main()

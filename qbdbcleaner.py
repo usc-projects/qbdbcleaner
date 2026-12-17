@@ -16,371 +16,22 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
+from translations import (
+    BACKUP_OPTION_KEYS,
+    LANGUAGE_CHOICES,
+    LEGACY_LANGUAGE_CODES,
+    TRANSLATION_FALLBACK,
+    TRANSLATIONS,
+)
 
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
-APP_VERSION = "0.6.0.16"
+APP_VERSION = "0.6.5.21"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
-
-# Languages offered on first run (basic languages), English first.
-# Each entry: (language code, native name).
-LANGUAGE_CHOICES = [
-    ("en", "English"),
-    ("ru", "Русский"),
-    ("de", "Deutsch"),
-    ("fr", "Français"),
-    ("es", "Español"),
-    ("it", "Italiano"),
-    ("pt", "Português"),
-    ("zh", "中文 (简体)"),
-    ("zt", "中文 (繁體)"),
-    ("ja", "日本語"),
-    ("ko", "한국어"),
-    ("ar", "العربية"),
-    ("hi", "हिन्दी"),
-    ("nl", "Nederlands"),
-    ("pl", "Polski"),
-    ("tr", "Türkçe"),
-    ("sv", "Svenska"),
-    ("uk", "Українська"),
-    ("cs", "Čeština"),
-    ("el", "Ελληνικά"),
-]
-
-TRANSLATIONS = {
-    "en": {
-        "run_only_while_qbittorrent_closed":
-            "Run only while qBittorrent is completely closed.",
-        "database_not_found": "Database not found.",
-        "qbittorrent_running":
-            "qBittorrent is running. Close it and try again.",
-        "qbittorrent_check_failed":
-            "Unable to determine whether qBittorrent is running.",
-        "backup_created": "Backup created: {path}",
-        "clean_complete": "Clean complete.",
-        "clean_failed": "Cleaning failed; the backup was kept.",
-        "language_not_saved": "Could not save the language setting.",
-        "instance_already_running": "Another instance is already running (PID: {pid}).",
-        "instance_lock_failed": "Unable to create or acquire the application lock.",
-        "delete_backup_prompt":
-            "\nDelete backup? (Move to Recycle Bin if possible)",
-        "stage_language": "Choose language",
-        "stage_search": "Searching for qBittorrent databases... Please wait.",
-        "stage_found": "Found databases: {count}",
-        "stage_choose": "Choose the database to clean:",
-        "stage_hint": "Use arrow keys to move, Enter to confirm, Esc to exit.",
-        "stage_qb_running": "qBittorrent is running. The active database cannot be modified.",
-        "stage_qb_close": "Close qBittorrent, then choose the database again.",
-        "stage_check_space": "Checking available disk space...",
-        "stage_no_space": "Not enough free disk space for backup and database compaction.",
-        "stage_space_values": "Database footprint: {database}; available: {available}.",
-        "stage_space_required": "Required free space (backup + compaction + safety margin): {required}.",
-        "stage_space_retry": "Free up disk space, then press Enter to check again. Press Esc to exit.",
-        "stage_space_input": "Press Enter to check again, or type esc to exit: ",
-        "stage_space_cancelled": "Operation cancelled. No backup was created.",
-        "stage_required": "Estimated space required: {size}",
-        "stage_backup": "Creating database backup...",
-        "stage_backup_progress": "Pages copied: {done}/{total} ({percent:.1f}%)",
-        "stage_backup_done": "Backup created:",
-        "stage_backup_location": "Backup file: {path}",
-        "stage_cleaning": "Cleaning the database. Please wait.",
-        "stage_cleaning_activity": "SQLite VACUUM is running...",
-        "stage_cleaned": "Database cleaned successfully.",
-        "stage_before": "Before: {size}",
-        "stage_after": "After: {size}",
-        "stage_freed": "Space reclaimed: {size}",
-        "stage_delete_backup": "Delete backup? (Move to Recycle Bin if possible)",
-        "stage_backup_deleted": "Backup deleted.",
-        "stage_backup_kept": "Backup kept: {path}",
-        "stage_cancelled": "Operation cancelled.",
-        "stage_finished": "Work completed.",
-        "stage_error": "An error occurred:",
-        "stage_continue": "Press Enter to continue to backup options, or Esc to exit and keep the backup.",
-        "stage_continue_input": "Press Enter to continue, or Esc to exit and keep the backup: "
-    },
-    "ru": {
-        "run_only_while_qbittorrent_closed":
-            "Запускайте программу только при полном закрытом qBittorrent.",
-        "database_not_found": "База данных не найдена.",
-        "qbittorrent_running":
-            "qBittorrent запущен. Закройте его и попробуйте снова.",
-        "backup_created": "Бэкап создан: {path}",
-        "instance_already_running": "Программа уже запущена (PID: {pid}).",
-        "instance_lock_failed": "Не удалось создать или получить блокировку программы.",
-        "clean_complete": "Очистка завершена.",
-        "delete_backup_prompt":
-            "\nУдалить резервную копию? (по возможности переместить в корзину)",
-        "stage_language": "Выберите язык",
-        "stage_search": "Ищем базы данных qBittorrent... Пожалуйста, подождите.",
-        "stage_found": "Найдено баз данных: {count}",
-        "stage_choose": "Выберите базу для очистки:",
-        "stage_hint": "Стрелки — выбор, Enter — подтвердить, Esc — выход.",
-        "stage_qb_running": "qBittorrent запущен. Работа с активной базой невозможна.",
-        "stage_qb_close": "Завершите qBittorrent, затем выберите базу снова.",
-        "stage_check_space": "Проверяем свободное место перед созданием резервной копии...",
-        "stage_no_space": "Недостаточно свободного места для резервной копии и очистки базы.",
-        "stage_space_values": "Размер базы с WAL: {database}; свободно: {available}.",
-        "stage_space_required": "Требуется свободного места (бэкап + очистка + запас): {required}.",
-        "stage_space_retry": "Освободите место и нажмите Enter для повторной проверки. Esc — выход.",
-        "stage_space_input": "Enter — повторить проверку; введите esc для выхода: ",
-        "stage_space_cancelled": "Работа отменена. Резервная копия не создавалась.",
-        "stage_required": "Примерно требуется: {size}",
-        "stage_backup": "Создаём резервную копию базы данных...",
-        "stage_backup_progress": "Скопировано страниц: {done}/{total} ({percent:.1f}%)",
-        "stage_backup_done": "Резервная копия создана:",
-        "stage_backup_location": "Файл резервной копии: {path}",
-        "stage_cleaning": "Очищаем базу данных. Пожалуйста, подождите.",
-        "stage_cleaning_activity": "Выполняется SQLite VACUUM...",
-        "stage_cleaned": "База данных успешно очищена.",
-        "stage_before": "До: {size}",
-        "stage_after": "После: {size}",
-        "stage_freed": "Освобождено: {size}",
-        "stage_delete_backup": "Удалить резервную копию? (Переместить в корзину, если возможно)",
-        "stage_backup_deleted": "Резервная копия удалена.",
-        "stage_backup_kept": "Резервная копия оставлена: {path}",
-        "stage_cancelled": "Работа отменена.",
-        "stage_finished": "Работа программы завершена.",
-        "stage_error": "Произошла ошибка:",
-        "stage_continue": "Нажмите Enter, чтобы перейти к вопросу о резервной копии, или Esc, чтобы выйти и оставить её.",
-        "stage_continue_input": "Enter — продолжить; Esc — выйти и оставить резервную копию: "
-    },
-    "de": {
-        "run_only_while_qbittorrent_closed":
-            "Führen Sie das Programm nur aus, wenn qBittorrent vollständig geschlossen ist.",
-        "database_not_found": "Datenbank nicht gefunden.",
-        "qbittorrent_running":
-            "qBittorrent läuft. Schließen Sie es und versuchen Sie es erneut.",
-        "backup_created": "Backup erstellt: {path}",
-        "clean_complete": "Aufräumen abgeschlossen.",
-        "delete_backup_prompt":
-            "Backup löschen?",
-    },
-    "fr": {
-        "run_only_while_qbittorrent_closed":
-            "Exécutez le programme uniquement lorsque qBittorrent est complètement fermé.",
-        "database_not_found": "Base de données introuvable.",
-        "qbittorrent_running":
-            "qBittorrent est en cours d'exécution. Fermez-le et réessayez.",
-        "backup_created": "Sauvegarde créée : {path}",
-        "clean_complete": "Nettoyage terminé.",
-        "delete_backup_prompt":
-            "Supprimer la sauvegarde ?",
-    },
-    "es": {
-        "run_only_while_qbittorrent_closed":
-            "Ejecute el programa solo cuando qBittorrent esté completamente cerrado.",
-        "database_not_found": "No se encontró la base de datos.",
-        "qbittorrent_running":
-            "qBittorrent está en ejecución. Ciérrelo e inténtelo de nuevo.",
-        "backup_created": "Copia de seguridad creada: {path}",
-        "clean_complete": "Limpieza completada.",
-        "delete_backup_prompt":
-            "¿Eliminar la copia de seguridad?",
-    },
-    "it": {
-        "run_only_while_qbittorrent_closed":
-            "Eseguite il programma solo quando qBittorrent è completamente chiuso.",
-        "database_not_found": "Database non trovata.",
-        "qbittorrent_running":
-            "qBittorrent è in esecuzione. Chiudilo e riprova.",
-        "backup_created": "Backup creato: {path}",
-        "clean_complete": "Pulizia completata.",
-        "delete_backup_prompt":
-            "Eliminare il backup?",
-    },
-    "pt": {
-        "run_only_while_qbittorrent_closed":
-            "Execute o programa apenas quando o qBittorrent estiver totalmente fechado.",
-        "database_not_found": "Banco de dados não encontrado.",
-        "qbittorrent_running":
-            "qBittorrent está em execução. Feche-o e tente novamente.",
-        "backup_created": "Backup criado: {path}",
-        "clean_complete": "Limpeza concluída.",
-        "delete_backup_prompt":
-            "Excluir o backup?",
-    },
-    "zh": {
-        "run_only_while_qbittorrent_closed":
-            "仅在 qBittorrent 完全关闭时运行本程序。",
-        "database_not_found": "未找到数据库。",
-        "qbittorrent_running":
-            "qBittorrent 正在运行。请关闭它并重试。",
-        "backup_created": "已创建备份: {path}",
-        "clean_complete": "清理完成。",
-        "delete_backup_prompt":
-            "删除备份？(y)es / (n)o / (a)lways / (x)never",
-    },
-    "zt": {
-        "run_only_while_qbittorrent_closed":
-            "僅在 qBittorrent 完全關閉時執行本程式。",
-        "database_not_found": "未找到資料庫。",
-        "qbittorrent_running":
-            "qBittorrent 正在執行。請關閉它並重試。",
-        "backup_created": "已建立備份: {path}",
-        "clean_complete": "清理完成。",
-        "delete_backup_prompt":
-            "刪除備份？(y)es / (n)o / (a)lways / (x)never",
-    },
-    "ja": {
-        "run_only_while_qbittorrent_closed":
-            "qBittorrent が完全に閉じている場合のみ、このプログラムを実行してください。",
-        "database_not_found": "データベースが見つかりません。",
-        "qbittorrent_running":
-            "qBittorrent が実行中です。閉じて再試行してください。",
-        "backup_created": "バックアップを作成しました: {path}",
-        "clean_complete": "クリーンアップ完了。",
-        "delete_backup_prompt":
-            "バックアップを削除しますか？(y)es / (n)o / (a)lways / (x)never",
-    },
-    "ko": {
-        "run_only_while_qbittorrent_closed":
-            "qBittorrent가 완전히 닫힌 경우에만 이 프로그램을 실행하세요.",
-        "database_not_found": "데이터베이스를 찾을 수 없습니다.",
-        "qbittorrent_running":
-            "qBittorrent이 실행 중입니다. 닫고 다시 시도하세요.",
-        "backup_created": "백업이 생성되었습니다: {path}",
-        "clean_complete": "정리가 완료되었습니다.",
-        "delete_backup_prompt":
-            "백업을 삭제하시겠습니까?",
-    },
-    "ar": {
-        "run_only_while_qbittorrent_closed":
-            "قم بتشغيل البرنامج فقط عندما يكون qBittorrent مكتملاً مغلقاً.",
-        "database_not_found": "لم يتم العثور على قاعدة البيانات.",
-        "qbittorrent_running":
-            "qBittorrent قيد التشغيل. أغلقه وإعادة المحاولة.",
-        "backup_created": "تم إنشاء نسخة احتياطية: {path}",
-        "clean_complete": "تم التنظيف.",
-        "delete_backup_prompt":
-            "هل تريد حذف النسخة الاحتياطية؟",
-    },
-    "hi": {
-        "run_only_while_qbittorrent_closed":
-            "qBittorrent पूरी तरह बंद होने पर ही यह प्रोग्राम चलाएँ।",
-        "database_not_found": "डेटाबेस नहीं मिली।",
-        "qbittorrent_running":
-            "qBittorrent चल रहा है। इसे बंद करें और दोबारा प्रयास करें।",
-        "backup_created": "बैकअप बन गया: {path}",
-        "clean_complete": "साफ करना पूर्ण हुआ।",
-        "delete_backup_prompt":
-            "बैकअप हटाएँ?",
-    },
-    "nl": {
-        "run_only_while_qbittorrent_closed":
-            "Voer het programma alleen uit wanneer qBittorrent volledig is gesloten.",
-        "database_not_found": "Database niet gevonden.",
-        "qbittorrent_running":
-            "qBittorrent draait. Sluit het en probeer het opnieuw.",
-        "backup_created": "Backup aangemaakt: {path}",
-        "clean_complete": "Opruimen voltooid.",
-        "delete_backup_prompt":
-            "Backup verwijderen?",
-    },
-    "pl": {
-        "run_only_while_qbittorrent_closed":
-            "Urucham program tylko wtedy, gdy qBittorrent jest w pełni zamknięty.",
-        "database_not_found": "Nie znaleziono bazy danych.",
-        "qbittorrent_running":
-            "qBittorrent jest uruchamiony. Zamknij go i spróbuj ponownie.",
-        "backup_created": "Utwórz backup: {path}",
-        "clean_complete": "Czyszczenie zakończone.",
-        "delete_backup_prompt":
-            "Usuń backup?",
-    },
-    "tr": {
-        "run_only_while_qbittorrent_closed":
-            "qBittorrent tamam kapatıldığında yalnızca bu programı çalıştırın.",
-        "database_not_found": "Veritaban bulunamadı.",
-        "qbittorrent_running":
-            "qBittorrent çalışıyor. Kapatın ve tekrar deneyin.",
-        "backup_created": "Yedek oluşturuldu: {path}",
-        "clean_complete": "Temizleme tamamlandı.",
-        "delete_backup_prompt":
-            "Yedek silinir mi?",
-    },
-    "sv": {
-        "run_only_while_qbittorrent_closed":
-            "Kör endast programmet när qBittorrent är helt stängd.",
-        "database_not_found": "Databasen hittades inte.",
-        "qbittorrent_running":
-            "qBittorrent körs. Stäng det och försöj igen.",
-        "backup_created": "Säkerhetskopier skapad: {path}",
-        "clean_complete": "Rensningen klar.",
-        "delete_backup_prompt":
-            "Ta bort backupen?",
-    },
-    "uk": {
-        "run_only_while_qbittorrent_closed":
-            "Запускайте цю програму лише коли qBittorrent повнісно закритий.",
-        "database_not_found": "База даних не знайдено.",
-        "qbittorrent_running":
-            "qBittorrent виконується. Закрийте його і спробуйте заново.",
-        "backup_created": "Створено резервну копію: {path}",
-        "clean_complete": "Очищення завершено.",
-        "delete_backup_prompt":
-            "Видалити резервну копію?",
-    },
-    "cs": {
-        "run_only_while_qbittorrent_closed":
-            "Spuštěte program pouze tehdy, když je qBittorrent zcela zavřený.",
-        "database_not_found": "Databáze nebyl nalezen.",
-        "qbittorrent_running":
-            "qBittorrent běží. Zavřete ho a zkuste znovu.",
-        "backup_created": "Záloha vytvořena: {path}",
-        "clean_complete": "Úklid hotovný.",
-        "delete_backup_prompt":
-            "Opravdu smazat zálohu?",
-    },
-    "el": {
-        "run_only_while_qbittorrent_closed":
-            "Εκτελέστε το πρόγραμμα μόνο όταν το qBittorrent να είναι πλήρως κλειστό.",
-        "database_not_found": "Δεν βρέθηκε βάση δεδομένων.",
-        "qbittorrent_running":
-            "Το qBittorrent εκτελείται. Κλείστε το και δοκιμάστε ξανά.",
-        "backup_created": "Δημιουργήθηκε αντιγραφή: {path}",
-        "clean_complete": "Καθαρισμός ολοκληρώθηκε.",
-        "delete_backup_prompt":
-            "Θα διαγράψω το backup;",
-    },
-}
-
-TRANSLATION_FALLBACK = "en"
-
-# Previous Chinese locale IDs are normalized for existing user configs.
-LEGACY_LANGUAGE_CODES = {"zh-CN": "zh", "zh-TW": "zt"}
-
-# Localized labels for the backup removal prompt (in selection order:
-# delete / delete always / keep / keep always).
-LANGUAGE_BACKUP_OPTIONS = {
-    "en": ["Yes", "Yes, always", "No", "No, never"],
-    "ru": ["Да", "Да, всегда", "Нет", "Нет, всегда"],
-    "de": ["Ja", "Ja, immer", "Nein", "Nein, nie"],
-    "fr": ["Oui", "Oui, toujours", "Non", "Non, jamais"],
-    "es": ["Sí", "Sí, siempre", "No", "No, nunca"],
-    "it": ["Sì", "Sì, sempre", "No", "No, mai"],
-    "pt": ["Sim", "Sim, sempre", "Não", "Não, nunca"],
-    "zh": ["是", "是，总是", "否", "否，从不"],
-    "zt": ["是", "是，永遠", "否", "否，從不"],
-    "ja": ["はい", "はい、常に", "いいえ", "いいえ、決して"],
-    "ko": ["예", "예, 항상", "아니요", "아니요, 결코"],
-    "ar": ["نعم", "نعم، دائمًا", "لا", "لا، أبدًا"],
-    "hi": ["हाँ", "हाँ, हमेशा", "नहीं", "नहीं, कभी नहीं"],
-    "nl": ["Ja", "Ja, altijd", "Nee", "Nee, nooit"],
-    "pl": ["Tak", "Tak, zawsze", "Nie", "Nie, nigdy"],
-    "tr": ["Evet", "Evet, her zaman", "Hayır", "Hayır, asla"],
-    "sv": ["Ja", "Ja, alltid", "Nej", "Nej, aldrig"],
-    "uk": ["Так", "Так, завжди", "Ні", "Ні, коли-небудь"],
-    "cs": ["Ano", "Ano, vždy", "Ne", "Ne, nikdy"],
-    "el": ["Ναι", "Ναι, πάντα", "Όχι", "Όχι, ποτέ"],
-}
-
-
-# --- application helpers ---
-
 
 def app_folder() -> Path:
     """Return the directory containing the original executable or source file."""
@@ -493,13 +144,13 @@ def select_database(databases: list[Path]) -> Path | None:
             is_app_database = path.resolve() == app_path
         except OSError:
             is_app_database = path == app_path
-        location = "Application folder" if is_app_database else "qBittorrent profile"
+        location = translate("stage_application_folder") if is_app_database else translate("stage_profile")
         options.append(f"{location}: {path}")
 
-    print("Multiple databases found. Select the one to clean:")
+    print(translate("stage_found").format(count=len(databases)))
     try:
         index = choose_from_list(
-            "Database:",
+            translate("stage_choose"),
             options,
             initial=0,
             on_eof="cancel",
@@ -527,7 +178,7 @@ def qbittorrent_is_running() -> bool:
                     return True
         except Exception:
             raise RuntimeError(
-                "Unable to determine whether qBittorrent is running."
+                translate("qbittorrent_check_failed")
             )
         return False
 
@@ -538,7 +189,7 @@ def qbittorrent_is_running() -> bool:
             pids = os.listdir("/proc")
         except OSError:
             raise RuntimeError(
-                "Unable to determine whether qBittorrent is running."
+                translate("qbittorrent_check_failed")
             )
         for pid in pids:
             if not pid.isdigit():
@@ -564,7 +215,7 @@ def qbittorrent_is_running() -> bool:
             )
             if proc.returncode != 0:
                 raise RuntimeError(
-                    "Unable to determine whether qBittorrent is running."
+                    translate("qbittorrent_check_failed")
                 )
             output = proc.stdout
             if isinstance(output, bytes):
@@ -572,7 +223,7 @@ def qbittorrent_is_running() -> bool:
             if isinstance(output, str):  # tolerate text-returning wrappers
                 return "qbittorrent" in output.lower()
             raise RuntimeError(
-                "Unable to determine whether qBittorrent is running."
+                translate("qbittorrent_check_failed")
             )
         proc = subprocess.run(
             ["pgrep", "-l", "qbittorrent"],
@@ -582,14 +233,14 @@ def qbittorrent_is_running() -> bool:
         )
     except (OSError, subprocess.SubprocessError):
         raise RuntimeError(
-            "Unable to determine whether qBittorrent is running."
+            translate("qbittorrent_check_failed")
         )
     if proc.returncode == 0:
         return True
     if proc.returncode == 1:
         return False
     raise RuntimeError(
-        "Unable to determine whether qBittorrent is running."
+        translate("qbittorrent_check_failed")
     )
 
 
@@ -667,7 +318,7 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
     unavailable, it falls back to a text field: empty input means Enter and
     typing 'esc' means exit.
     """
-    if sys.stdin.isatty() and sys.stdout.isatty():
+    if _isatty(sys.stdin) and _isatty(sys.stdout):
         if sys.platform == "win32":
             try:
                 import msvcrt
@@ -698,7 +349,7 @@ def wait_for_enter_or_escape(prompt: str) -> bool:
             except (ImportError, OSError, ValueError):
                 pass
 
-    fallback_tty = bool(sys.stdin.isatty() and sys.stdout.isatty())
+    fallback_tty = bool(_isatty(sys.stdin) and _isatty(sys.stdout))
     while True:
         try:
             if fallback_tty:
@@ -879,13 +530,41 @@ class TerminalSetupError(Exception):
     """Raised when the terminal cannot be switched to raw mode."""
 
 
+def _isatty(stream) -> bool:
+    """Return stream.isatty() when available.
+
+    Redirected input and test streams may not implement isatty().
+    """
+    try:
+        return bool(stream.isatty())
+    except AttributeError:
+        return False
+
+
+def _menu_hint_key() -> str:
+    """Return the translation key for the keyboard instructions of a menu."""
+    stdin_is_tty = _isatty(sys.stdin)
+    stdout_is_tty = _isatty(sys.stdout)
+    has_arrow_menu = stdin_is_tty and stdout_is_tty and (sys.platform == "win32" or _arrow_keys_available())
+    return "stage_hint" if has_arrow_menu else "stage_input_hint"
+
+
 def _menu_lines(
     title: str,
     options: list[str],
     current: int | None = None,
     numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> list[str]:
-    lines = title.split("\n")
+    if title_fn is not None:
+        # A dynamic heading: switch to the currently highlighted option.
+        if current is not None:
+            lines = [title_fn(current)]
+        else:
+            lines = [title]
+    else:
+        lines = title.split("\n")
     for i, opt in enumerate(options, start=1):
         marker = ">" if current is not None and i - 1 == current else " "
         if numbered:
@@ -893,7 +572,11 @@ def _menu_lines(
         else:
             lines.append(f"{marker} {opt}")
     lines.append("")
-    lines.append(translate("stage_hint"))
+    if hint_fn is not None:
+        hint_line = hint_fn(current)
+    else:
+        hint_line = translate(_menu_hint_key())
+    lines.append(hint_line)
     return lines
 
 
@@ -962,10 +645,19 @@ def _redraw_menu(
     current: int,
     numbered: bool,
     width: int,
+    title_fn=None,
+    hint_fn=None,
 ) -> None:
     """Redraw the padded menu frame at its saved origin in one write."""
     frame = ["\x1b[u"]
-    for line in _menu_lines(title, options, current=current, numbered=numbered):
+    for line in _menu_lines(
+        title,
+        options,
+        current=current,
+        numbered=numbered,
+        title_fn=title_fn,
+        hint_fn=hint_fn,
+    ):
         frame.extend(("\r", _fit_menu_line(line, width), "\r\n"))
     sys.stdout.write("".join(frame))
     sys.stdout.flush()
@@ -981,7 +673,12 @@ def _arrow_keys_available() -> bool:
 
 
 def _arrow_selection(
-    title: str, options: list[str], initial: int, numbered: bool = True
+    title: str,
+    options: list[str],
+    initial: int,
+    numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> int:
     import select
     import termios
@@ -996,7 +693,9 @@ def _arrow_selection(
     width = _menu_render_width()
 
     def redraw() -> None:
-        _redraw_menu(title, options, index, numbered, width)
+        _redraw_menu(
+            title, options, index, numbered, width, title_fn, hint_fn
+        )
 
     try:
         try:
@@ -1078,7 +777,12 @@ def _enable_windows_vt():
 
 
 def _arrow_selection_windows(
-    title: str, options: list[str], initial: int, numbered: bool = True
+    title: str,
+    options: list[str],
+    initial: int,
+    numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> int:
     import msvcrt
 
@@ -1089,7 +793,9 @@ def _arrow_selection_windows(
     width = _menu_render_width()
 
     def redraw() -> None:
-        _redraw_menu(title, options, index, numbered, width)
+        _redraw_menu(
+            title, options, index, numbered, width, title_fn, hint_fn
+        )
 
     try:
         _save_menu_origin()
@@ -1129,7 +835,7 @@ def _input_selection(
         nonlocal menu_origin_saved
         # Keep any stage notice above the menu. On invalid input, redraw only
         # the menu area rather than erasing the notice or fixed app header.
-        if sys.stdin.isatty() and sys.stdout.isatty():
+        if _isatty(sys.stdin) and _isatty(sys.stdout):
             if menu_origin_saved:
                 sys.stdout.write("\x1b[u\x1b[J")
             else:
@@ -1142,15 +848,12 @@ def _input_selection(
                 print(f"{i}. {opt}")
             else:
                 print(opt)
-        if numbered:
-            print("Enter the number of the desired option, or the option text.")
-        else:
-            print("Enter the option text.")
+        print(translate("stage_input_hint"))
 
     show_menu()
     while True:
         try:
-            raw = input("Select: ").strip()
+            raw = input(translate("stage_select")).strip()
         except EOFError:
             if on_eof == "default":
                 return initial
@@ -1171,7 +874,7 @@ def _input_selection(
             for i, alias_list in enumerate(aliases):
                 if lowered in [a.lower() for a in alias_list]:
                     return i
-        print("Invalid choice.")
+        print(translate("stage_invalid_choice"))
         show_menu()
 
 
@@ -1182,6 +885,8 @@ def choose_from_list(
     on_eof: str = "default",
     aliases: list[list[str]] | None = None,
     numbered: bool = True,
+    title_fn=None,
+    hint_fn=None,
 ) -> int:
     """Unified menu selection.
 
@@ -1189,13 +894,19 @@ def choose_from_list(
     arrow keys, Enter to confirm, Esc/Ctrl+C cancels.
     Otherwise falls back to a numbered text menu; on_eof controls
     EOF/empty behavior ("default" -> return initial, "cancel" -> raise).
+    title_fn and hint_fn, when given, drive the heading and the
+    keyboard-instruction line from the currently highlighted option.
     """
-    if sys.stdin.isatty() and sys.stdout.isatty():
+    if _isatty(sys.stdin) and _isatty(sys.stdout):
         try:
             if sys.platform == "win32":
-                return _arrow_selection_windows(title, options, initial, numbered)
+                return _arrow_selection_windows(
+                    title, options, initial, numbered, title_fn, hint_fn
+                )
             if _arrow_keys_available():
-                return _arrow_selection(title, options, initial, numbered)
+                return _arrow_selection(
+                    title, options, initial, numbered, title_fn, hint_fn
+                )
         except KeyboardInterrupt:
             raise SelectionCancelled()
         except TerminalSetupError:
@@ -1229,12 +940,12 @@ def create_backup(db_path: Path, progress=None) -> Path:
 
 def confirm_remove_backup(backup: Path) -> str:
     """Return one of "delete", "always", "keep", "never", or "cancel"."""
-    lang = _ACTIVE_LANGUAGE
-    labels = LANGUAGE_BACKUP_OPTIONS.get(
-        lang, LANGUAGE_BACKUP_OPTIONS[TRANSLATION_FALLBACK]
+    messages = TRANSLATIONS.get(
+        _ACTIVE_LANGUAGE, TRANSLATIONS[TRANSLATION_FALLBACK]
     )
+    labels = [messages[key] for key in BACKUP_OPTION_KEYS]
     options = list(labels)
-    numbered = not (sys.stdin.isatty() and _arrow_keys_available())
+    numbered = not (_isatty(sys.stdin) and _arrow_keys_available())
     try:
         index = choose_from_list(
             translate("delete_backup_prompt"),
@@ -1279,6 +990,33 @@ def language_options() -> list[str]:
     return options
 
 
+def _language_selection_title(options: list[str], current: int | None) -> str:
+    """Return the prompt translated into the language of the highlighted option."""
+    if current is not None and 0 <= current < len(options) and current < len(LANGUAGE_CHOICES):
+        language_code = LANGUAGE_CHOICES[current][0]
+    else:
+        language_code = TRANSLATION_FALLBACK
+    messages = TRANSLATIONS.get(
+        language_code, TRANSLATIONS[TRANSLATION_FALLBACK]
+    )
+    return messages["language_selection_prompt"]
+
+
+def _language_selection_hint(options: list[str], current: int | None) -> str:
+    """Keyboard instructions for the language of the highlighted option."""
+    if current is not None and 0 <= current < len(options):
+        code = LANGUAGE_CHOICES[current][0]
+    else:
+        code = TRANSLATION_FALLBACK
+    messages = TRANSLATIONS.get(code)
+    if not messages:
+        messages = TRANSLATIONS[TRANSLATION_FALLBACK]
+    key = _menu_hint_key()
+    if key in messages:
+        return messages[key]
+    return TRANSLATIONS[TRANSLATION_FALLBACK][key]
+
+
 def select_language() -> str:
     global _ACTIVE_LANGUAGE
     config = load_config()
@@ -1300,12 +1038,14 @@ def select_language() -> str:
                 aliases_for_language.append(legacy_code)
                 break
     index = choose_from_list(
-        "Choose language (press Enter for English):",
+        "Choose preferred language:",
         options,
         initial=0,
         on_eof="default",
         aliases=aliases,
         numbered=False,
+        title_fn=lambda current: _language_selection_title(options, current),
+        hint_fn=lambda current: _language_selection_hint(options, current),
     )
     lang = LANGUAGE_CHOICES[index][0]
     _ACTIVE_LANGUAGE = lang
@@ -1338,13 +1078,19 @@ def build_date() -> str:
 class ApplicationScreen:
     """Persistent application header with a replaceable stage area."""
     def __init__(self):
-        self.interactive = bool(sys.stdin.isatty() and sys.stdout.isatty())
+        self.interactive = bool(_isatty(sys.stdin) and _isatty(sys.stdout))
+        if self.interactive:
+            # The first-run language menu was rendered before this screen
+            # existed. Return to the top and clear it so the persistent
+            # application header starts at rows 1–3.
+            sys.stdout.write("\x1b[H\x1b[2J")
+            sys.stdout.flush()
         self.show_header()
 
     def show_header(self):
         sys.stdout.write(
             f"qbdbcleaner v{application_version()} ({build_date()})\n"
-            "qBittorrent fastresume database cleaner\n"
+            f"{translate('app_subtitle')}\n"
             "---------------------------------------\n"
         )
         sys.stdout.flush()
@@ -1359,7 +1105,7 @@ class ApplicationScreen:
         sys.stdout.flush()
 
     def finish(self, *lines):
-        self.show(*lines, "", "Press any key to exit...")
+        self.show(*lines, "", translate("stage_press_any_key"))
         try:
             wait_for_key()
         except (EOFError, OSError, ValueError):
@@ -1380,11 +1126,16 @@ def format_bytes(value: int) -> str:
 
 
 def _run_application() -> int:
+    # Load or run the language selection first, so the saved language is
+    # active before the ApplicationScreen header renders its localized
+    # subtitle.
+    try:
+        select_language()
+    except SelectionCancelled:
+        # The first-run language selection was cancelled; nothing was saved.
+        return 0
     screen = ApplicationScreen()
     try:
-        # Language selection is the first screen; its menu already has a title.
-        select_language()
-
         # 0b. Visible database discovery stage.
         screen.show(translate("stage_search"))
         databases = find_databases()
@@ -1495,7 +1246,7 @@ def _run_application() -> int:
         screen.show(
             translate("stage_backup_done"),
             str(backup),
-            f"Размер: {format_bytes(backup.stat().st_size)}",
+            translate("stage_backup_size").format(size=format_bytes(backup.stat().st_size)),
         )
 
         # 3. VACUUM exposes activity, but SQLite has no reliable percent API.
@@ -1515,8 +1266,8 @@ def _run_application() -> int:
             new_size = db_path.stat().st_size
         except Exception as exc:
             screen.finish(
-                "Очистка не удалась. Резервная копия сохранена.",
-                f"Бэкап: {backup}",
+                translate("stage_backup_failed"),
+                translate("stage_backup_location").format(path=backup),
                 str(exc),
             )
             return 1
@@ -1549,6 +1300,8 @@ def _run_application() -> int:
         if policy in ("always", "never"):
             action = policy
         else:
+            # Start the backup decision on a fresh screen, not beneath the results.
+            screen.show()
             action = confirm_remove_backup(backup)
 
         if action in ("always", "never"):
@@ -1564,7 +1317,7 @@ def _run_application() -> int:
         screen.finish(backup_message, "", translate("stage_finished"))
         return 0
     except SelectionCancelled:
-        screen.finish("Работа отменена пользователем.")
+        screen.finish(translate("stage_cancelled"))
         return 0
     except Exception as exc:
         screen.finish(translate("stage_error"), str(exc))

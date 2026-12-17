@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.6.5.21]
+
+### Fixed
+
+- Consolidated all 20 locales into complete, named translation dictionaries; removed obsolete partial dictionaries and positional translation arrays.
+- Corrected translation wording in the German, Dutch, Spanish, Italian, Turkish, and Ukrainian UI.
+- Updated package filename examples in the README to use a version placeholder.
+- The qBittorrent process-detection error now uses the shared translation catalog, so the message follows the active language.
+
+## [0.6.4.20]
+
+### Fixed
+
+- The first-run language selector now translates its heading into the language currently highlighted by the selection marker; language names remain in their native forms.
+
+## [0.6.3.19]
+
+### Fixed
+
+- Clear the first-run language menu before rendering the persistent application header, keeping the header at the top of the terminal.
+
+## [0.6.2.18]
+
+### Fixed
+
+- Fixed the generated translation merge loop; the application now starts and all supported language tables load.
+- Menu and input handling no longer require stdin and stdout to have an `isatty` method; redirected input and test streams are handled safely.
+- The keyboard instructions follow the currently highlighted language; language names in the list keep their native names.
+- The saved language is loaded and activated before the application header is rendered, so the localized header subtitle matches the selected language.
+
+## [0.6.1.17]
+
+### Fixed
+
+- Changed the first-run prompt to “Choose preferred language:”.
+- Cleared the results screen before displaying the backup decision menu and removed its leading blank line.
+- Completed the application screens, menu fallback, error messages, and application subtitle in all 20 offered languages.
+- Added automated checks for translation coverage and formatting placeholders across all supported languages.
+- Localized the legacy database-selection helper as well as the main application flow.
+
 ## [0.6.0.16]
 
 ### Changed
@@ -46,10 +86,6 @@
 - Added a cross-platform single-instance lock in `data/qbdbcleaner.lock`. The operating system releases the lock after a crash, and the next run replaces the saved PID.
 - The application directory is resolved through Nuitka's `__compiled__.containing_dir`, so onefile extraction paths are not mistaken for the executable directory.
 
-
-All notable changes to qBittorrent Database Cleaner are documented here.
-
-Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
 ## [0.5.0.12]
 
