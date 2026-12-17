@@ -16,6 +16,14 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
+from qbdbcleaner_translations import (
+    BACKUP_OPTION_KEYS,
+    LANGUAGE_CHOICES,
+    LEGACY_LANGUAGE_CODES,
+    TRANSLATION_FALLBACK,
+    TRANSLATIONS,
+)
+
 
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
