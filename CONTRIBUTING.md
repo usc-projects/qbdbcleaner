@@ -1,7 +1,34 @@
 # Contributing to qBittorrent Database Cleaner
 
-Thanks for your interest in qBittorrent Database Cleaner! We welcome human
-and agent contributors alike.
+Thanks for your interest in contributing. Human and automated contributions
+are welcome.
+
+## Project overview
+
+- The application is written in Python and requires Python 3.14 or newer.
+- Poetry manages project dependencies and the in-project virtual environment.
+- Nuitka builds standalone one-file executables.
+- Supported release targets are Linux x64, Windows x64 and ARM64, and macOS
+  x64 and ARM64.
+- The authoritative CI and release implementation is
+  `.github/workflows/build.yml`. Consult that file for the exact triggers,
+  jobs, platforms, and release steps.
+
+## Shared project principles
+
+- **Original implementation.** The application is implemented from scratch.
+  Other software may be studied to understand the domain, but do not copy its
+  code or imply that this project is derived from it.
+- **English project documentation.** Public project documentation and
+  contributor-facing files are maintained in English. This does not restrict
+  the languages supported by the application UI.
+- **Portability.** Preserve cross-platform behaviour. Consider Windows, Linux,
+  and macOS when changing platform-sensitive code.
+- **Focused changes.** Prefer the smallest coherent implementation that meets
+  the agreed requirements. Preserve existing behaviour unless the change
+  explicitly calls for it.
+- **Tests.** Behaviour changes and bug fixes should have automated regression
+  coverage where practical.
 
 ## Getting started
 
@@ -11,45 +38,118 @@ cd qbdbcleaner
 poetry install
 ```
 
-## Principles
+## Contribution workflow
 
-- **Original code only.** Study other software only to understand the
-  domain, but this tool is implemented from scratch. Do not copy code or
-  imply derivation from other projects.
-- **Python and Poetry.** The project is Python and uses Poetry; the virtual
-  environment is created in the project.
-- **English in public.** README.md, AGENTS.md and CONTRIBUTING.md are English.
-- **Portable by default.** Standalone executables are built with Nuitka for
-  Linux, Windows (x64, ARM64) and macOS (x64, ARM64).
+1. Understand the requested change and its acceptance criteria. Use an
+   existing issue or pull request when one describes the work; an issue is not
+   required when the maintainer has directly assigned the task.
+2. Make the change on an appropriate working branch.
+3. Add or update tests for the affected behaviour.
+4. Run the local checks:
 
-## Making a change
+   ```sh
+   poetry run python -m py_compile qbdbcleaner.py test_qbdbcleaner.py
+   poetry run python -m unittest -v
+   poetry check
+   ```
 
-1. Open an issue describing the change (or pick an existing one).
-2. Branch, implement, add or adjust tests near the code.
-3. Run the checks locally:
-   - `poetry run python -m py_compile qbdbcleaner.py`
-   - `poetry check`
-   - Validate `.github/workflows/build.yml` with a YAML parser, for example:
-     `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/build.yml'))"`
-4. GitHub Actions run on pushes to `master`, version tags, pull
-   requests targeting `master`, and manual dispatch (see
-   [`.github/workflows/build.yml`](.github/workflows/build.yml)).
-5. Update `CHANGELOG.md` and the `VERSION` file for user-visible changes.
-6. Open a pull request.
+5. Open or update a pull request targeting `master`.
+6. Confirm that the required GitHub Actions checks have completed successfully
+   on the final pull-request commit. A skipped or cancelled platform job does
+   not count as a pass.
+
+The workflow currently runs cross-platform tests and Nuitka smoke builds for
+pull requests targeting `master`, pushes to `master`, and version-tag pushes.
+It also supports manual dispatch. The workflow file, not this summary, is the
+source of truth if the automation changes.
+
+## Changelog policy
+
+`CHANGELOG.md` is the user-facing release history, not a development diary.
+
+- Do not create an `Unreleased` section. Record user-visible changes under
+  the version currently stored in `VERSION`.
+- The first version heading must match `VERSION` exactly:
+  `## [MAJOR.MINOR.REVISION.BUILD]`.
+- Use only these category headings, and include a category only when it has
+  entries:
+  - `Added` — new user-facing functionality.
+  - `Changed` — changes to existing user-facing behaviour or interface.
+  - `Fixed` — user-visible bug fixes.
+  - `Removed` — removed user-facing functionality.
+  - `Security` — user-relevant security fixes or changes.
+- Write concise entries describing observable changes and their practical
+  effect. Use one logical change per bullet.
+- Include changes to functionality, behaviour, interface, compatibility,
+  installation, or documented usage. Exclude internal refactoring,
+  test-only changes, and maintenance work that does not affect users.
+- Do not add a bullet merely to say that the version was bumped.
+- Preserve previous entries. Never rewrite historical release headings to
+  retrofit a later interpretation of the versioning scheme. A heading that
+  corresponds to an existing Git tag or release must retain that exact version.
+- The release workflow extracts the section matching `VERSION` as the GitHub
+  Release notes. Keep the current section complete and suitable for users.
 
 ## Versioning
 
-A 4-part scheme: `MAJOR.MINOR.REVISION.BUILD`:
+The project uses the four-part format:
 
-- `MAJOR` — [range 0-∞] — increments when `MINOR` overflows past 99 or manually
-   on special decision, then — `MINOR` and `REVISION` are reset to 0;
-- `MINOR` — [range 0–99] — increments when `REVISION` overflows past 99 or manually
-   when significant new functionality added, then `REVISION` is reset to 0;
-- `REVISION` — [range 0–99] — increments with each code change, except
-   when it is reset to 0 by `MAJOR` or `MINOR` advancement;
-- `BUILD` — [range 0-∞] — increments with each code change and never resets.
+`MAJOR.MINOR.REVISION.BUILD`
+
+The `VERSION` file is the authoritative source for the complete application
+version.
+
+- **MAJOR** has no fixed upper limit. Increase it for a special major-version
+  decision or when `MINOR` would otherwise exceed 99. When it increases,
+  reset `MINOR` and `REVISION` to 0.
+- **MINOR** ranges from 0 to 99. Increase it when a substantial new capability
+  meaningfully changes the application's functionality, or when `REVISION`
+  would otherwise exceed 99. Whenever it increases, reset `REVISION` to 0.
+- **REVISION** ranges from 0 to 99. For an ordinary application-code change,
+  increase it by one together with `BUILD`. It is reset to 0 only when
+  `MINOR` or `MAJOR` increases.
+- **BUILD** has no fixed upper limit. Increase it by exactly one for every
+  separately versioned application-code change. It never resets, including
+  when `MINOR` or `MAJOR` increases.
+
+In other words, an ordinary application-code change advances both
+`REVISION` and `BUILD`. A deliberate substantial-functionality step advances
+`MINOR`, resets `REVISION`, and still advances `BUILD`. When the revision
+counter reaches its limit, the next ordinary application-code change advances
+`MINOR` automatically. If the minor counter also reaches its limit, the next
+required minor advancement increments `MAJOR` and resets the lower components.
+
+Examples:
+
+| Change from | Change type | New version |
+|---|---|---|
+| `0.6.0.16` | Ordinary fix or improvement | `0.6.1.17` |
+| `0.6.1.17` | Another ordinary fix or improvement | `0.6.2.18` |
+| `0.6.2.18` | Substantial new functionality | `0.7.0.19` |
+
+The examples illustrate the component rules; use the actual current value in
+`VERSION` when calculating the next version.
+
+Changes limited to documentation, tests, or CI configuration do not by
+themselves require an application version increment. A CI rerun or another
+build of the same source does not increment the version.
+
+### Version consistency
+
+Whenever the application version changes, keep all version references aligned:
+
+- `VERSION` contains the full four-part version.
+- `APP_VERSION` in `qbdbcleaner.py` matches `VERSION` exactly.
+- `project.version` in `pyproject.toml` matches the first three components.
+- The newest `CHANGELOG.md` heading matches `VERSION` exactly.
+- The version badge and versioned package examples in `README.md` use the
+  same full version.
+- A release tag uses the form `v<VERSION>`.
+
+The release workflow validates these values before publishing. Do not
+retroactively change version numbers associated with existing tags or releases.
 
 ## License
 
-By contributing you agree that your contributions are licensed under
+By contributing, you agree that your contributions are licensed under
 GPL-3.0-or-later.

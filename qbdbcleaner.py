@@ -21,7 +21,7 @@ DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
-APP_VERSION = "0.6.0.18"
+APP_VERSION = "0.6.2.18"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
