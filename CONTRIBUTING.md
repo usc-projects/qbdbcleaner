@@ -13,12 +13,12 @@ poetry install
 
 ## Principles
 
-- **Original code only.** Study other qBittorrent clients to understand the
+- **Original code only.** Study other software only to understand the
   domain, but this tool is implemented from scratch. Do not copy code or
   imply derivation from other projects.
 - **Python and Poetry.** The project is Python and uses Poetry; the virtual
   environment is created in the project.
-- **English in public.** README, AGENTS.md and CONTRIBUTING are English.
+- **English in public.** README.md, AGENTS.md and CONTRIBUTING.md are English.
 - **Portable by default.** Standalone executables are built with Nuitka for
   Linux, Windows (x64, ARM64) and macOS (x64, ARM64).
 
@@ -34,16 +34,20 @@ poetry install
 4. GitHub Actions run on pushes to `master`, version tags, pull
    requests targeting `master`, and manual dispatch (see
    [`.github/workflows/build.yml`](.github/workflows/build.yml)).
-5. Update `CHANGELOG.md` and the `VERSION` file for user-visible changes
-   (see Versioning in `AGENTS.md`).
+5. Update `CHANGELOG.md` and the `VERSION` file for user-visible changes.
 6. Open a pull request.
 
 ## Versioning
 
-The version is set in the `VERSION` file in the
-`MAJOR.MINOR.REVISION.BUILD` format; increments are a manual step; the
-version changes only when application code changes; `README.md` contains
-a version badge.
+A 4-part scheme: `MAJOR.MINOR.REVISION.BUILD`:
+
+- `MAJOR` — [range 0-∞] — increments when `MINOR` overflows past 99 or manually
+   on special decision, then — `MINOR` and `REVISION` are reset to 0;
+- `MINOR` — [range 0–99] — increments when `REVISION` overflows past 99 or manually
+   when significant new functionality added, then `REVISION` is reset to 0;
+- `REVISION` — [range 0–99] — increments with each code change, except
+   when it is reset to 0 by `MAJOR` or `MINOR` advancement;
+- `BUILD` — [range 0-∞] — increments with each code change and never resets.
 
 ## License
 

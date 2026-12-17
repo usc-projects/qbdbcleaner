@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.6.0.18]
+## [0.6.2.18]
 
 ### Fixed
 
@@ -9,7 +9,7 @@
 - The first-run language menu heading and keyboard instructions now follow the currently highlighted language; language names in the list keep their native names.
 - The saved language is loaded and activated before the application header is rendered, so the localized header subtitle matches the selected language.
 
-## [0.6.0.17]
+## [0.6.1.17]
 
 ### Fixed
 
@@ -33,7 +33,7 @@
 - Replaced the separate manual release and test workflows with one automatic workflow: pushes and pull requests run cross-platform tests and Nuitka build checks; version tags publish all platform packages.
 
 
-## [0.5.0.15]
+## [0.5.7.15]
 
 ### Changed
 
@@ -44,7 +44,7 @@
 - The text-input fallback shows a visible prompt, while the interactive path reads Enter/Esc without echoing input.
 
 
-## [0.5.0.14]
+## [0.5.6.14]
 
 ### Changed
 
@@ -56,7 +56,7 @@
 - Release title and versioned platform ZIP asset names now follow the qbdbcleaner naming convention.
 
 
-## [0.5.0.13]
+## [0.5.5.13]
 
 ### Changed
 
@@ -70,7 +70,7 @@ All notable changes to qBittorrent Database Cleaner are documented here.
 
 Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
-## [0.5.0.12]
+## [0.5.4.12]
 
 ### Fixed
 
@@ -79,7 +79,7 @@ Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 - Database discovery checks the application folder first and then the default qBittorrent user-profile location. If both are found, the user chooses which database to clean.
 - qBittorrent process detection is applied only when the selected database is the live profile database. A standalone database beside the cleaner can be compacted while qBittorrent is running.
 
-## [0.5.0.11]
+## [0.5.3.11]
 
 ### Fixed
 
@@ -87,13 +87,13 @@ Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 - Interactive menus redraw at one saved cursor position instead of clearing the screen and moving downward. Each row is clipped to the terminal width (maximum 100 columns) and padded to erase remnants from the previous frame.
 - Windows qBittorrent detection reads `tasklist` output as bytes, avoiding UnicodeDecodeError on non-UTF-8 Windows code pages; unavailable output fails closed instead of raising an AttributeError.
 
-## [0.5.0.10]
+## [0.5.2.10]
 
 ### Fixed
 
 - Windows VT-mode enabling now uses the correct Win32 API signatures: `GetStdHandle(STD_OUTPUT_HANDLE)`, `GetConsoleMode(handle, byref(mode))` (BOOL result, mode written through a `DWORD` pointer) and `SetConsoleMode(handle, mode)`; the mode is updated with `ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING`, and the original console mode is restored on exit (a restore failure is now reported instead of ignored).
 
-## [0.5.0.9]
+## [0.5.1.9]
 
 ### Fixed
 

@@ -17,23 +17,14 @@
 - Make only changes required by the request; preserve existing structure and
   data.
 
-## Versioning
-
-- The version is set in the `VERSION` file in the `MAJOR.MINOR.REVISION.BUILD`
-  format.
-- Version increments are a manual step; the version changes only when
-  application code changes.
-- `README.md` contains a version badge.
-- The version heading in `CHANGELOG.md` must match `VERSION` exactly.
-
 ## Changelog rules
 
 - `CHANGELOG.md` is release history only. Keep agent instructions and
   maintenance rules in this file (`AGENTS.md`), not in the changelog.
-- Add user-visible changes under the version currently recorded in `VERSION`.
-  Create that version section at the top of the history if it does not exist.
-- Do not add an `Unreleased` section. This project records changes directly
-  under its manually maintained version.
+- Do not use an `Unreleased` section. Record user-visible changes directly
+  under the version currently stored in `VERSION`.
+- The top version heading must match `VERSION` exactly:
+  `## [VERSION]`.
 - Use only these category headings, and include a category only when it has
   entries:
   - `Added` — new user-facing functionality.
