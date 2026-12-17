@@ -797,8 +797,12 @@ class QbittorrentIsRunningTest(unittest.TestCase):
     def test_psutil_iteration_error_raises(self):
         fake = FakePsutil(error=RuntimeError("boom"))
         with mock.patch.dict(sys.modules, {"psutil": fake}):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError) as ctx:
                 self.q.qbittorrent_is_running()
+        self.assertEqual(
+            str(ctx.exception),
+            self.q.translate("qbittorrent_check_failed"),
+        )
 
     def test_psutil_bad_proc_info_is_skipped(self):
         fake = FakePsutil([BadInfoProc(), FakePsutilProc("other.exe")])

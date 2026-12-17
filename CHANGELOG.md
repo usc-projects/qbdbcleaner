@@ -7,6 +7,7 @@
 - Consolidated all 20 locales into complete, named translation dictionaries; removed obsolete partial dictionaries and positional translation arrays.
 - Corrected translation wording in the German, Dutch, Spanish, Italian, Turkish, and Ukrainian UI.
 - Updated package filename examples in the README to use a version placeholder.
+- The qBittorrent process-detection error now uses the shared translation catalog, so the message follows the active language.
 
 ## [0.6.4.20]
 

@@ -178,7 +178,7 @@ def qbittorrent_is_running() -> bool:
                     return True
         except Exception:
             raise RuntimeError(
-                "Unable to determine whether qBittorrent is running."
+                translate("qbittorrent_check_failed")
             )
         return False
 
@@ -189,7 +189,7 @@ def qbittorrent_is_running() -> bool:
             pids = os.listdir("/proc")
         except OSError:
             raise RuntimeError(
-                "Unable to determine whether qBittorrent is running."
+                translate("qbittorrent_check_failed")
             )
         for pid in pids:
             if not pid.isdigit():
@@ -215,7 +215,7 @@ def qbittorrent_is_running() -> bool:
             )
             if proc.returncode != 0:
                 raise RuntimeError(
-                    "Unable to determine whether qBittorrent is running."
+                    translate("qbittorrent_check_failed")
                 )
             output = proc.stdout
             if isinstance(output, bytes):
@@ -223,7 +223,7 @@ def qbittorrent_is_running() -> bool:
             if isinstance(output, str):  # tolerate text-returning wrappers
                 return "qbittorrent" in output.lower()
             raise RuntimeError(
-                "Unable to determine whether qBittorrent is running."
+                translate("qbittorrent_check_failed")
             )
         proc = subprocess.run(
             ["pgrep", "-l", "qbittorrent"],
@@ -233,14 +233,14 @@ def qbittorrent_is_running() -> bool:
         )
     except (OSError, subprocess.SubprocessError):
         raise RuntimeError(
-            "Unable to determine whether qBittorrent is running."
+            translate("qbittorrent_check_failed")
         )
     if proc.returncode == 0:
         return True
     if proc.returncode == 1:
         return False
     raise RuntimeError(
-        "Unable to determine whether qBittorrent is running."
+        translate("qbittorrent_check_failed")
     )
 
 
