@@ -16,14 +16,13 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from qbdbcleaner_translations import (
+from translations import (
     BACKUP_OPTION_KEYS,
     LANGUAGE_CHOICES,
     LEGACY_LANGUAGE_CODES,
     TRANSLATION_FALLBACK,
     TRANSLATIONS,
 )
-
 
 DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
@@ -33,15 +32,6 @@ APP_VERSION = "0.6.5.21"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
-
-from qbdbcleaner_translations import (
-    BACKUP_OPTION_KEYS,
-    LANGUAGE_CHOICES,
-    LEGACY_LANGUAGE_CODES,
-    TRANSLATION_FALLBACK,
-    TRANSLATIONS,
-)
-
 
 def app_folder() -> Path:
     """Return the directory containing the original executable or source file."""
