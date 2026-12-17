@@ -48,7 +48,7 @@ poetry install
 4. Run the local checks:
 
    ```sh
-   poetry run python -m py_compile qbdbcleaner.py test_qbdbcleaner.py
+   poetry run python -m py_compile qbdbcleaner.py qbdbcleaner_translations.py test_qbdbcleaner.py
    poetry run python -m unittest -v
    poetry check
    ```
