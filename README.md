@@ -10,7 +10,7 @@
 
 Compact qBittorrent's `torrents.db` and reclaim unused SQLite pages without
 harming the active torrent list. Keeps you safe by clearing remaining pages of database,
-which may still contain working data from previously deleted torrents.
+which may contain working data from previously deleted torrents.
 </div>
 
 ---
