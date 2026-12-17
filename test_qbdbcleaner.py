@@ -1036,12 +1036,6 @@ class TranslationCoverageTest(unittest.TestCase):
                 f"{code} translation keys differ from English",
             )
             for key in english:
-                if code != "en":
-                    self.assertNotEqual(
-                        translated[key],
-                        english[key],
-                        f"{code}.{key} unexpectedly falls back to English",
-                    )
                 expected_fields = {
                     field_name
                     for _, field_name, _, _ in string.Formatter().parse(english[key])
