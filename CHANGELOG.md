@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.4.20]
+
+### Fixed
+
+- The first-run language selector now translates its heading into the language currently highlighted by the selection marker; language names remain in their native forms.
+
 ## [0.6.3.19]
 
 ### Fixed
@@ -12,7 +18,7 @@
 
 - Fixed the generated translation merge loop; the application now starts and all supported language tables load.
 - Menu and input handling no longer require stdin and stdout to have an `isatty` method; redirected input and test streams are handled safely.
-- The first-run language menu heading and keyboard instructions now follow the currently highlighted language; language names in the list keep their native names.
+- The keyboard instructions follow the currently highlighted language; language names in the list keep their native names.
 - The saved language is loaded and activated before the application header is rendered, so the localized header subtitle matches the selected language.
 
 ## [0.6.1.17]

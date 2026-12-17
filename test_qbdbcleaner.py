@@ -1264,10 +1264,30 @@ class LanguageSelectionDynamicTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()
 
-    def test_language_selection_title_follows_highlight(self):
+    def test_language_selection_title_is_translated_for_highlight(self):
         options = self.q.language_options()
-        self.assertEqual(self.q._language_selection_title(options, 1), options[1])
-        self.assertEqual(self.q._language_selection_title(options, None), options[0])
+        self.assertEqual(
+            self.q._language_selection_title(options, 1),
+            self.q.LANGUAGE_SELECTION_PROMPTS["ru"],
+        )
+        self.assertNotEqual(
+            self.q._language_selection_title(options, 1),
+            options[1],
+            "The heading must translate the prompt, not replace it with the language name.",
+        )
+        self.assertEqual(
+            self.q._language_selection_title(options, None),
+            self.q.LANGUAGE_SELECTION_PROMPTS["en"],
+        )
+
+    def test_every_offered_language_has_a_native_prompt_translation(self):
+        q = self.q
+        offered = {code for code, _name in q.LANGUAGE_CHOICES}
+        self.assertEqual(set(q.LANGUAGE_SELECTION_PROMPTS), offered)
+        english = q.LANGUAGE_SELECTION_PROMPTS["en"]
+        for code in offered - {"en"}:
+            self.assertTrue(q.LANGUAGE_SELECTION_PROMPTS[code].strip(), code)
+            self.assertNotEqual(q.LANGUAGE_SELECTION_PROMPTS[code], english, code)
 
     def test_language_selection_hint_follows_highlight(self):
         options = self.q.language_options()
@@ -1288,8 +1308,9 @@ class LanguageSelectionDynamicTest(unittest.TestCase):
             title_fn=lambda cur: q._language_selection_title(options, cur),
             hint_fn=lambda cur: q._language_selection_hint(options, cur),
         )
-        # The heading switches to the highlighted language.
-        self.assertEqual(lines[0], options[1])
+        # The prompt is translated into the highlighted language.
+        self.assertEqual(lines[0], q.LANGUAGE_SELECTION_PROMPTS["ru"])
+        self.assertNotEqual(lines[0], options[1])
         # Language names in the list keep their native names.
         self.assertIn(options[0], lines[1])
         self.assertIn(options[1], lines[2])
@@ -1308,7 +1329,9 @@ class LanguageSelectionDynamicTest(unittest.TestCase):
         self.assertIn("title_fn", kwargs)
         self.assertIn("hint_fn", kwargs)
         options = self.q.language_options()
-        self.assertEqual(kwargs["title_fn"](1), options[1])
+        self.assertEqual(
+            kwargs["title_fn"](1), self.q.LANGUAGE_SELECTION_PROMPTS["ru"]
+        )
         key = self.q._menu_hint_key()
         self.assertEqual(
             kwargs["hint_fn"](1), self.q.TRANSLATIONS["ru"][key]

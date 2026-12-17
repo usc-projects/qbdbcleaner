@@ -21,7 +21,7 @@ DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
-APP_VERSION = "0.6.3.19"
+APP_VERSION = "0.6.4.20"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
@@ -50,6 +50,31 @@ LANGUAGE_CHOICES = [
     ("cs", "Čeština"),
     ("el", "Ελληνικά"),
 ]
+
+# Localized heading shown above the language list. It follows the highlighted
+# language; option names themselves remain in their native writing systems.
+LANGUAGE_SELECTION_PROMPTS = {
+    "en": "Choose preferred language:",
+    "ru": "Выберите предпочитаемый язык:",
+    "de": "Bevorzugte Sprache auswählen:",
+    "fr": "Choisissez votre langue préférée :",
+    "es": "Elige tu idioma preferido:",
+    "it": "Scegli la lingua preferita:",
+    "pt": "Escolha seu idioma preferido:",
+    "zh": "请选择首选语言：",
+    "zt": "請選擇偏好的語言：",
+    "ja": "使用する言語を選択してください：",
+    "ko": "선호하는 언어를 선택하세요:",
+    "ar": "اختر لغتك المفضلة:",
+    "hi": "अपनी पसंदीदा भाषा चुनें:",
+    "nl": "Kies je voorkeurstaal:",
+    "pl": "Wybierz preferowany język:",
+    "tr": "Tercih ettiğiniz dili seçin:",
+    "sv": "Välj önskat språk:",
+    "uk": "Виберіть бажану мову:",
+    "cs": "Vyberte preferovaný jazyk:",
+    "el": "Επιλέξτε τη γλώσσα που προτιμάτε:",
+}
 
 TRANSLATIONS = {
     "en": {
@@ -2335,10 +2360,15 @@ def language_options() -> list[str]:
 
 
 def _language_selection_title(options: list[str], current: int | None) -> str:
-    """Heading for the language selection: the highlighted option's name."""
-    if current is not None and 0 <= current < len(options):
-        return options[current]
-    return options[0] if options else ""
+    """Return the prompt translated into the language of the highlighted option."""
+    if current is not None and 0 <= current < len(options) and current < len(LANGUAGE_CHOICES):
+        language_code = LANGUAGE_CHOICES[current][0]
+    else:
+        language_code = TRANSLATION_FALLBACK
+    return LANGUAGE_SELECTION_PROMPTS.get(
+        language_code,
+        LANGUAGE_SELECTION_PROMPTS[TRANSLATION_FALLBACK],
+    )
 
 
 def _language_selection_hint(options: list[str], current: int | None) -> str:
