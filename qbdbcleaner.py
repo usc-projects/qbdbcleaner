@@ -21,7 +21,7 @@ DB_NAME = "torrents.db"
 CONFIG_NAME = "qbdbcleaner.json"
 LOCK_NAME = "qbdbcleaner.lock"
 LOCK_REGION_OFFSET = 256
-APP_VERSION = "0.6.2.18"
+APP_VERSION = "0.6.3.19"
 MAX_MENU_WIDTH = 100
 
 _INSTANCE_LOCK_HANDLE = None
@@ -2418,6 +2418,12 @@ class ApplicationScreen:
     """Persistent application header with a replaceable stage area."""
     def __init__(self):
         self.interactive = bool(_isatty(sys.stdin) and _isatty(sys.stdout))
+        if self.interactive:
+            # The first-run language menu was rendered before this screen
+            # existed. Return to the top and clear it so the persistent
+            # application header starts at rows 1–3.
+            sys.stdout.write("\x1b[H\x1b[2J")
+            sys.stdout.flush()
         self.show_header()
 
     def show_header(self):

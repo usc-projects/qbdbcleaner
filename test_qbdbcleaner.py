@@ -1426,6 +1426,25 @@ class RunApplicationOrderTest(unittest.TestCase):
         self.assertIn(q.TRANSLATIONS["ru"]["app_subtitle"], out.getvalue())
 
 
+class ApplicationScreenStartupTest(unittest.TestCase):
+    def test_constructor_resets_first_run_menu_before_header(self):
+        q = load_module()
+        out = io.StringIO()
+        out.write("first-run language menu output\\n")
+
+        with mock.patch.object(q, "_isatty", return_value=True), \\
+             mock.patch("sys.stdout", out):
+            q.ApplicationScreen()
+
+        rendered = out.getvalue()
+        reset = rendered.rfind("\\x1b[H\\x1b[2J")
+        self.assertGreater(reset, rendered.index("first-run language menu output"))
+        self.assertTrue(
+            rendered[reset:].startswith("\\x1b[H\\x1b[2Jqbdbcleaner v"),
+            "The application header must be rendered at the reset cursor position.",
+        )
+
+
 class ArrowSelectionDynamicTitleTest(unittest.TestCase):
     def setUp(self):
         self.q = load_module()

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.3.19]
+
+### Fixed
+
+- Clear the first-run language menu before rendering the persistent application header, keeping the header at the top of the terminal.
+
 ## [0.6.2.18]
 
 ### Fixed
@@ -65,10 +71,6 @@
 - Added a cross-platform single-instance lock in `data/qbdbcleaner.lock`. The operating system releases the lock after a crash, and the next run replaces the saved PID.
 - The application directory is resolved through Nuitka's `__compiled__.containing_dir`, so onefile extraction paths are not mistaken for the executable directory.
 
-
-All notable changes to qBittorrent Database Cleaner are documented here.
-
-Version format: `MAJOR.MINOR.REVISION.BUILD` (see `VERSION`).
 
 ## [0.5.0.12]
 
