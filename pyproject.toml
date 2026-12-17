@@ -3,7 +3,7 @@ name = "qbdbcleaner"
 # toml only accepts 3-component version. The 4th (BUILD) component of
 # MAJOR.MINOR.REVISION.BUILD scheme is tracked in the top-level `VERSION` file and
 # combined at compile time by build script.
-version = "0.6.4"
+version = "0.6.5"
 description = "qBittorrent fastresume SQLite database cleaner"
 authors = [
     {name = "ChatGPT (OpenAI)", email = "mail@example.com"},

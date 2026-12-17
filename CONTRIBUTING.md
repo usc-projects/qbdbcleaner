@@ -142,8 +142,9 @@ Whenever the application version changes, keep all version references aligned:
 - `APP_VERSION` in `qbdbcleaner.py` matches `VERSION` exactly.
 - `project.version` in `pyproject.toml` matches the first three components.
 - The newest `CHANGELOG.md` heading matches `VERSION` exactly.
-- The version badge and versioned package examples in `README.md` use the
-  same full version.
+- The version badge in `README.md` shows the current full version.
+- Package filename examples in `README.md` use the literal `<version>`
+  placeholder so they do not need updating on every release.
 - A release tag uses the form `v<VERSION>`.
 
 The release workflow validates these values before publishing. Do not
