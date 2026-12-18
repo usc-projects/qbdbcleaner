@@ -61,7 +61,7 @@ On Windows, add `--windows-console-mode=force` and use the output name
 
 ## Authors
 
-- ChatGPT (OpenAI)
+- GPT-6 (OpenAI)
 - Flint 1.1 (Recursive)
 
 ## License
