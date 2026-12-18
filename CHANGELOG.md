@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.6.22]
+
+### Fixed
+
+- The final exit prompt now asks for Enter or Esc, and only Enter or Esc exits the program.
+
 ## [0.6.5.21]
 
 ### Fixed
@@ -8,7 +14,6 @@
 - Corrected translation wording in the German, Dutch, Spanish, Italian, Turkish, and Ukrainian UI.
 - Updated package filename examples in the README to use a version placeholder.
 - The qBittorrent process-detection error now uses the shared translation catalog, so the message follows the active language.
-- The final exit prompt now asks for Enter or Esc, and only Enter or Esc exits the program.
 
 ## [0.6.4.20]
 

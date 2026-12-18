@@ -5,7 +5,7 @@
 **An interactive qBittorrent fastresume SQLite database cleaner**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.6.5.21-green.svg)
+![Version](https://img.shields.io/badge/version-0.6.6.22-green.svg)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
 Compact qBittorrent's `torrents.db` and reclaim unused SQLite pages without
