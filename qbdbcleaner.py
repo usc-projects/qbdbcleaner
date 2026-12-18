@@ -294,23 +294,6 @@ def clean_database(db_path: Path, progress=None) -> tuple[int, int, Path | None]
     return reclaimed_pages, reduced_bytes, None
 
 
-def wait_for_key() -> None:
-    """Wait for one key on Windows or POSIX, restoring terminal state."""
-    if sys.platform == "win32":
-        import msvcrt
-        msvcrt.getwch()
-        return
-    import termios
-    import tty
-    fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd)
-        sys.stdin.read(1)
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
-
-
 def wait_for_enter_or_escape(prompt: str) -> bool:
     """Return True on Enter to recheck, False on Esc to exit.
 
@@ -1105,9 +1088,9 @@ class ApplicationScreen:
         sys.stdout.flush()
 
     def finish(self, *lines):
-        self.show(*lines, "", translate("stage_press_any_key"))
+        self.show(*lines, "", translate("stage_exit_hint"))
         try:
-            wait_for_key()
+            wait_for_enter_or_escape("")
         except (EOFError, OSError, ValueError):
             pass
         finally:

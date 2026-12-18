@@ -956,8 +956,7 @@ class MainQbittorrentTest(unittest.TestCase):
              mock.patch.object(self.q, "is_qbittorrent_profile_database", return_value=False), \
              mock.patch.object(self.q.shutil, "disk_usage", return_value=usage), \
              mock.patch.object(self.q, "wait_for_enter_or_escape", return_value=False) as wait_action, \
-             mock.patch.object(self.q, "create_backup") as backup, \
-             mock.patch.object(self.q, "wait_for_key"):
+             mock.patch.object(self.q, "create_backup") as backup:
             self.assertEqual(self.q._run_application(), 0)
         wait_action.assert_called_once()
         backup.assert_not_called()
@@ -966,7 +965,7 @@ class MainQbittorrentTest(unittest.TestCase):
         with mock.patch.object(self.q, "select_language"), \
              mock.patch.object(self.q, "find_databases", return_value=[self.db]), \
              mock.patch.object(self.q, "choose_from_list", side_effect=self.q.SelectionCancelled), \
-             mock.patch.object(self.q, "wait_for_key"), \
+             mock.patch.object(self.q, "wait_for_enter_or_escape"), \
              mock.patch.object(self.q, "create_backup") as backup:
             self.assertEqual(self.q._run_application(), 0)
         backup.assert_not_called()
@@ -1471,6 +1470,20 @@ class ApplicationScreenStartupTest(unittest.TestCase):
             rendered[reset:].startswith("\x1b[H\x1b[2Jqbdbcleaner v"),
             "The application header must be rendered at the reset cursor position.",
         )
+
+
+    def test_finish_uses_exit_hint_and_enter_or_escape_wait(self):
+        q = load_module()
+        out = io.StringIO()
+        with mock.patch.object(q, "_isatty", return_value=False), \
+             mock.patch("sys.stdout", out):
+            screen = q.ApplicationScreen()
+            with mock.patch.object(q, "wait_for_enter_or_escape") as wait_action:
+                screen.finish("Done")
+        rendered = out.getvalue()
+        self.assertIn(q.translate("stage_exit_hint"), rendered)
+        self.assertNotIn("Press any key", rendered)
+        wait_action.assert_called_once_with("")
 
 
 class ArrowSelectionDynamicTitleTest(unittest.TestCase):
