@@ -1,7 +1,7 @@
 # Contributing to qBittorrent Database Cleaner
 
-Thanks for your interest in contributing. Human and automated contributions
-are welcome.
+Thanks for your interest in contributing. Contributions from human developers
+and AI agents are welcome.
 
 ## Project overview
 
@@ -29,6 +29,24 @@ are welcome.
   explicitly calls for it.
 - **Tests.** Behaviour changes and bug fixes should have automated regression
   coverage where practical.
+
+## Authorship and attribution
+
+Author credits should describe substantive contributions and, where useful,
+identify the role performed. Keep distinct the project concept and management,
+initial architecture or implementation, and substantial later work such as a
+major subsystem or redesign. Do not infer authorship from commit metadata alone.
+
+- Identify AI contributors by the actual system or model name and its provider,
+  as in the existing README credits: `ChatGPT (OpenAI)` and
+  `Flint 1.1 (Recursive)`. Do not present AI systems as human developers.
+- Credit only systems or people that made a material contribution. Merely using
+  an editor, formatter, test runner, CI service, or other routine tool does not
+  make it an author.
+- Keep the public author list in `README.md` consistent with the author
+  metadata in `pyproject.toml`. Update both when published attribution changes.
+- Do not silently remove or rewrite existing credits. Changes to attribution
+  should reflect the work actually performed and be agreed with the maintainer.
 
 ## Getting started
 
